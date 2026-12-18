@@ -1,0 +1,22 @@
+# Entorno
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secretos
+.env
+
+# Datos y artefactos locales (no versionados)
+data/raw/*
+!data/raw/.gitkeep
+data/manual/*
+!data/manual/.gitkeep
+data/*.sqlite
+data/*.sqlite-*
+logs/*
+!logs/.gitkeep
+reports/*
+!reports/.gitkeep
