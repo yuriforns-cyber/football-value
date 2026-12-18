@@ -21,6 +21,8 @@ from footvalue.schemas.enums import (
     JobStatus,
     MappingStatus,
     MarketId,
+    MatchMethod,
+    ParseStatus,
     Selection,
     SnapshotKind,
     Source,
@@ -90,10 +92,13 @@ class EntityMapEntry(CanonicalRow):
     entity_map_id: int | None = None
     source: Source
     entity_type: EntityType
+    external_key: str = Field(pattern=r"^(id|name):.+")
     external_name: str = Field(min_length=1)
     external_id: str | None = None
     internal_id: int | None = None
+    suggested_id: int | None = None
     match_score: float | None = Field(default=None, ge=0, le=100)
+    match_method: MatchMethod | None = None
     status: MappingStatus
     created_at: AwareDatetime
     reviewed_at: AwareDatetime | None = None
@@ -149,6 +154,8 @@ class MatchStats(RawRow):
     away_yellow: NNInt | None = None
     home_red: NNInt | None = None
     away_red: NNInt | None = None
+    home_xg: float | None = Field(default=None, ge=0)
+    away_xg: float | None = Field(default=None, ge=0)
 
 
 class Shot(RawRow):
@@ -216,6 +223,7 @@ class OddsSnapshot(RawRow):
     line: float | None = None
     odds: float = Field(gt=1.0)
     captured_at: AwareDatetime
+    captured_at_exact: bool = True
     snapshot_kind: SnapshotKind
 
     @model_validator(mode="after")
@@ -298,6 +306,44 @@ class IngestJob(CanonicalRow):
     raw_path: str | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    context_json: str | None = None
+    is_mutable: bool = False
+    permanent_failure: bool = False
+
+
+class RawFile(CanonicalRow):
+    table: ClassVar[str] = "raw_files"
+    raw_file_id: int | None = None
+    source: Source
+    name: str = Field(min_length=1)
+    path: str = Field(min_length=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    size_bytes: int = Field(ge=0)
+    url: str
+    http_status: int | None = None
+    content_type: str | None = None
+    context_json: str
+    fetched_at: AwareDatetime
+    parse_status: ParseStatus = ParseStatus.PENDING
+    parser_version: str | None = None
+    parsed_at: AwareDatetime | None = None
+    parse_error: str | None = None
+    pending_entities: int = Field(default=0, ge=0)
+
+
+class ApiUsage(CanonicalRow):
+    table: ClassVar[str] = "api_usage"
+    source: Source
+    day: date
+    requests: int = Field(default=0, ge=0)
+
+
+class MatchExternalId(CanonicalRow):
+    table: ClassVar[str] = "match_external_ids"
+    source: Source
+    external_id: str = Field(min_length=1)
+    match_id: int
+    created_at: AwareDatetime
 
 
 ALL_ROW_MODELS: tuple[type[CanonicalRow], ...] = (
@@ -318,4 +364,7 @@ ALL_ROW_MODELS: tuple[type[CanonicalRow], ...] = (
     Decision,
     BetResult,
     IngestJob,
+    RawFile,
+    ApiUsage,
+    MatchExternalId,
 )

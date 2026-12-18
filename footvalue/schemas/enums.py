@@ -35,6 +35,7 @@ class DevigMethod(StrEnum):
 
 class SnapshotKind(StrEnum):
     OPENING = "opening"
+    PRE_CLOSING = "pre_closing"  # football-data: viernes/martes por la tarde
     CLOSING = "closing"
     INTRADAY = "intraday"
     MANUAL = "manual"
@@ -52,6 +53,20 @@ class MappingStatus(StrEnum):
     CONFIRMED = "confirmed"
     PENDING_REVIEW = "pending_review"
     REJECTED = "rejected"
+
+
+class MatchMethod(StrEnum):
+    EXACT = "exact"
+    FIXTURES = "fixtures"
+    FUZZY = "fuzzy"
+    CREATED = "created"
+    MANUAL = "manual"
+
+
+class ParseStatus(StrEnum):
+    PENDING = "pending"
+    PARSED = "parsed"
+    ERROR = "error"
 
 
 class AbsenceKind(StrEnum):
