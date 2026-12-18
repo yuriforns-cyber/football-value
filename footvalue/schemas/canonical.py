@@ -253,6 +253,7 @@ class ModelOutput(CanonicalRow):
     model_version: str
     config_version: str
     created_at: AwareDatetime
+    dataset_hash: str | None = None
 
     @model_validator(mode="after")
     def _coherent(self) -> ModelOutput:

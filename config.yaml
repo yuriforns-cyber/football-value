@@ -196,6 +196,22 @@ cards_counting:
   yellow: 1
   red: 1
 
+# Interfaz (Fase 4)
+ui:
+  default_bookmaker: winamax
+  reference_bookmaker: referencia      # cuotas de referencia tecleadas (ADR 0003: media del mercado)
+  sample_window_days: 365             # ventana para contar partidos de cada equipo (semáforo)
+  top_features: 5
+  # Plantillas de motivo de rechazo (agrupables en el análisis de vetos, Fase 5)
+  reject_reasons:
+    - Alineación o bajas dudosas
+    - La cuota ya se ha movido
+    - Límite o restricción de la casa
+    - Desconfío del precio del modelo
+    - Partido con poca información
+    - Exposición o bankroll
+    - Otro
+
 # Semáforo de confianza (Fase 4). PROVISIONAL.
 confidence:
   min_team_matches_green: 30

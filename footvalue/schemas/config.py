@@ -218,6 +218,14 @@ class ValueConfig(StrictModel):
     default_shrink_intercept: float
 
 
+class UiConfig(StrictModel):
+    default_bookmaker: str
+    reference_bookmaker: str = Field(pattern=r"^[a-z0-9_]+$")
+    sample_window_days: int = Field(ge=30)
+    top_features: int = Field(ge=1, le=20)
+    reject_reasons: list[str] = Field(min_length=1)
+
+
 class CardsCountingConfig(StrictModel):
     yellow: int = Field(ge=0)
     red: int = Field(ge=0)
@@ -404,6 +412,7 @@ class AppConfig(StrictModel):
     model: ModelConfig
     markets: list[MarketConfig] = Field(min_length=1)
     cards_counting: CardsCountingConfig
+    ui: UiConfig
     confidence: ConfidenceConfig
     http: HttpConfig
     sources: SourcesConfig
