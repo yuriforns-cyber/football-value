@@ -106,7 +106,8 @@ def default_routes() -> dict:
 
 
 def default_prefix_routes() -> dict:
-    return {f"{US}/getMatchData/": EMPTY_US_MATCH, f"{AF}/fixtures/lineups": EMPTY_AF}
+    return {f"{US}/getMatchData/": EMPTY_US_MATCH, f"{AF}/fixtures/lineups": EMPTY_AF,
+            f"{AF}/fixtures/events": EMPTY_AF}
 
 
 @pytest.fixture

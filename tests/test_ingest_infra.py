@@ -161,3 +161,14 @@ def test_failure_schedules_backoff(db):
     assert q.pending("football_data") == []          # aún no toca
     clock.now += timedelta(seconds=61)
     assert len(q.pending("football_data")) == 1
+
+
+def test_retry_permanent_is_explicit(db):
+    q = JobQueue(db, FixedClock())
+    q.enqueue(_spec())
+    job = q.pending("football_data")[0]
+    q.record_failure(job.job_id, error="cuenta suspendida", http_status=None, permanent=True,
+                     max_attempts=5, retry_in=1)
+    assert q.recover("football_data") == (0, 0)          # no se reintenta solo
+    assert q.retry_permanent("football_data") == 1       # solo si se pide
+    assert len(q.pending("football_data")) == 1
