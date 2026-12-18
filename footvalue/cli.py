@@ -193,6 +193,19 @@ def _cmd_restore(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_backtest(args: argparse.Namespace) -> int:
+    from footvalue.calibration.report import run_and_report
+
+    config, conn = _open(args)
+    try:
+        out = run_and_report(conn, config, config.paths.reports_dir, config.paths.models_dir,
+                             leagues=_csv_list(args.leagues), ablations=not args.no_ablations)
+    finally:
+        conn.close()
+    print(f"Informe: {out / 'report.md'}")
+    return 0
+
+
 def _cmd_api_leagues(args: argparse.Namespace) -> int:
     from footvalue.ingest.api_leagues import suggest_league_ids
     from footvalue.ingest.fetch import DailyBudget
@@ -256,6 +269,11 @@ def build_parser() -> argparse.ArgumentParser:
     rv.add_argument("internal_id", nargs="?", type=int)
     rv.add_argument("--country", default=None, help="país del equipo nuevo (acción new)")
     rv.set_defaults(func=_cmd_review)
+
+    bt = sub.add_parser("backtest", help="backtest temporal, calibración de w e informe")
+    bt.add_argument("--leagues", help="subconjunto de ligas, p. ej. E0,SP1")
+    bt.add_argument("--no-ablations", action="store_true", help="omite las ablaciones")
+    bt.set_defaults(func=_cmd_backtest)
 
     sub.add_parser("health", help="comprueba la salud del pipeline").set_defaults(func=_cmd_health)
     sub.add_parser("backup", help="copia verificada de la base y del crudo").set_defaults(func=_cmd_backup)

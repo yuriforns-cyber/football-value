@@ -6,7 +6,7 @@ PIP    := $(VENV)/bin/pip
 
 .DEFAULT_GOAL := help
 .PHONY: help setup check-python venv install env check-config init-db test clean \
-        ingest ingest-reparse coverage review api-football-leagues health backup restore
+        ingest ingest-reparse coverage review api-football-leagues health backup restore backtest
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -57,6 +57,9 @@ backup: ## Copia verificada de la base y del crudo, con restauración de prueba
 
 restore: ## Restaura la última copia (o FILE=data/backups/footvalue_....json); aparta la base actual
 	$(PY) -m footvalue restore $(if $(FILE),--file $(FILE),)
+
+backtest: ## Backtest temporal, w por mercado e informe en reports/backtest/ (ARGS="--leagues E0")
+	$(PY) -m footvalue backtest $(ARGS)
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest
