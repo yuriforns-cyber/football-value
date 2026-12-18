@@ -68,3 +68,14 @@ make test
 ## Fuera de alcance (no adelantado)
 
 CLV por apuesta, liquidación automática, informes de ROI y yield, comparativa con y sin vetos, y dashboard: Fase 5.
+
+## Integración de lo pendiente del usuario (2026-12-18)
+
+- **Tarjetas: regla de Winamax aplicada** (ADR 0008). El modelo sigue batiendo a la línea base en holdout.
+- **API-Football:**
+  - Clave guardada solo en `.env`.
+  - 16 `api_football_id` verificados contra `/leagues`. LaLiga Hypermotion = 141; el emparejamiento automático por nombre se equivocaba.
+  - **No ofrece cuotas de Winamax**: 33 casas, ninguna es Winamax. Sí incluye Pinnacle (no comprobado con un partido real).
+  - **El plan gratuito solo da las temporadas 2022-2024.** La actual devuelve error, así que no sirve para árbitros, alineaciones ni bajas de la jornada en curso. Las temporadas permitidas están en `allowed_seasons` para no gastar peticiones en errores.
+  - **Cuenta suspendida** tras 4 peticiones: "Your account is suspended". El sistema se detuvo a la primera petición fallida. Revisa el panel. Cuando esté activa: `make ingest ARGS="--sources api_football --leagues E0,SC0 --seasons 2024-2025 --retry-permanent"` mide la corrección británica de tarjetas (~85 partidos con roja).
+- Alineaciones históricas desactivadas (`lineups_days_back: 0`) para no agotar el cupo de 100 peticiones diarias.

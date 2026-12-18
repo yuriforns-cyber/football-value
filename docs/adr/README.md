@@ -11,3 +11,4 @@ Cada ADR recoge la decisión, la alternativa descartada, el motivo y la evidenci
 | [0005](0005-cards-corners-no-sharp.md) | Tarjetas y córners: sin w calibrable | Aceptada |
 | [0006](0006-hyperparameters-and-ablations.md) | Hiperparámetros y variables decididos solo en validación (semivida 365, sin descanso, sin ritmo en córners) | Aceptada por el usuario (2026-12-18) |
 | [0007](0007-ev-shrinkage-and-threshold.md) | EV encogido calibrado con datos (1X2 b = 0,56; O/U b = 0,86) y umbral = max(suelo, calibrado) | Aceptada (2026-12-18) |
+| [0008](0008-cards-winamax-rule.md) | Tarjetas con la regla de Winamax (roja = 2, doble amarilla = 3) y corrección británica pendiente de medir | Aceptada |

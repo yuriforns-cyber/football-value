@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.5.1] — 2026-12-18 — Pendientes del usuario: tarjetas Winamax y API-Football
+
+### Cambiado
+- Tarjetas con la regla de Winamax: roja = 2, doble amarilla = 3 (ADR 0008). Backtest `20261218T133436Z_9b8f6666`: el modelo sigue batiendo a la línea base (−0,0030 [−0,0052, −0,0010]). Fichero dorado regenerado.
+- Los 16 `api_football_id` verificados; `allowed_seasons` del plan gratuito (2022-2024); `lineups_days_back: 0`.
+
+### Añadido
+- `settle_cards`: liquidación de tarjetas por eventos con la regla de Winamax.
+- Trabajos de eventos de tarjetas para las ligas británicas con roja, para medir la corrección por doble amarilla.
+- `make ingest ARGS="--retry-permanent"`: reintento explícito de fallos permanentes (p. ej. cuenta reactivada).
+
+### Hallazgos
+- API-Football no ofrece cuotas de Winamax.
+- El plan gratuito no cubre la temporada actual.
+- La cuenta quedó suspendida tras 4 peticiones; la causa no se conoce.
+
 ## [0.5.0] — 2026-12-18 — Fase 4: interfaz
 
 Aceptación: flujo manual de punta a punta que escribe en `decisions` y `odds_snapshots`, testado
