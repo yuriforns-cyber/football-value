@@ -1,4 +1,13 @@
-# Fase 3 — Valor y stake
+# Fase 3 — Valor y stake (CERRADA 2026-12-18)
+
+Aceptada por el usuario. Los supuestos S26–S34 se dan por buenos de momento y se revisarán al final del proyecto.
+
+## Revisión de cierre (stake y riesgo)
+
+- **Invariantes del stake con 10.000 casos aleatorios:** nunca es negativo; nunca supera el 2 %, ningún tope ni el Kelly sin recortar; siempre es múltiplo de 0,50 €; si no es 0, es ≥ 1 €; con EV ≤ 0 es siempre 0. Todos se cumplen.
+- **Fallo corregido 1:** desde `quote`, el tope por partido usaba una clave de texto y nunca encontraba las apuestas abiertas, que el libro identifica por `match_id`. Ahora `quote` busca el `match_id` en la base. Si el partido aún no está cargado (lo normal en partidos futuros), avisa de que ese tope no se puede aplicar; los topes por equipo y liga sí se aplican. En la Fase 4 las decisiones se registrarán siempre con `match_id`.
+- **Fallo corregido 2:** el registro de stops "una vez al día" usaba el día UTC mientras los stops se miden en hora de Madrid. Ahora usa el día local (con test de la franja 00:00–01:00).
+- **Comportamiento a conocer:** una apuesta anulada (void) corta la racha de pérdidas del enfriamiento.
 
 ## Qué incluye
 

@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.4.1] — 2026-12-18 — Cierre de la Fase 3 (CERRADA)
+
+### Corregido
+- `quote`: el tope por partido no veía las apuestas abiertas (clave de texto frente a `match_id`).
+- El registro diario de stops usaba el día UTC en lugar del día local de los stops.
+
+### Añadido
+- Test de invariantes del stake con 10.000 casos aleatorios.
+- Test del registro de stops en la franja de medianoche.
+
+Supuestos S26–S34 aceptados de momento por el usuario; se revisarán al final.
+
 ## [0.4.0] — 2026-12-18 — Fase 3: valor y stake
 
 Aceptación: tests unitarios de EV y de recorte de stake por topes y bankroll (40 tests de la fase;
