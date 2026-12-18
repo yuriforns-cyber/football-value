@@ -1,4 +1,6 @@
-# Fase 2 — Modelo y calibración
+# Fase 2 — Modelo y calibración (CERRADA 2026-12-18)
+
+Aceptada por el usuario, junto con las desviaciones de la sección correspondiente, el sustituto de Pinnacle (ADR 0003) y el offset de faltas tal como está.
 
 ## Veredicto (sin maquillar)
 

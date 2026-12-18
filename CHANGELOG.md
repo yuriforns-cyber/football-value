@@ -2,7 +2,10 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [0.3.0] — 2026-12-18 — Fase 2: modelo y calibración
+## [0.3.0] — 2026-12-18 — Fase 2: modelo y calibración (CERRADA)
+
+Aceptada por el usuario: desviaciones de la especificación (ADR 0006), sustituto de Pinnacle
+(ADR 0003) y offset de faltas en tarjetas tal como está.
 
 Aceptación: informe de backtest con log-loss y Brier por mercado comparados con Pinnacle
 (pre-cierre y cierre), y w calibrado y justificado. **Veredicto: el modelo no bate a la línea

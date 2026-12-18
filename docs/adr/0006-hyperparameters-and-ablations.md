@@ -18,3 +18,5 @@
 **Error de proceso corregido.** Mi primera decisión sobre el descanso miraba una ablación que incluía el holdout. La rehice solo con validación y salió lo mismo.
 
 **Por qué el descanso no funciona, probablemente.** Solo hay partidos de liga. El descanso calculado ignora copas y competiciones europeas, así que mide mal la carga real de partidos.
+
+**Estado (2026-12-18):** el usuario acepta todas las desviaciones y mantener el offset de faltas en tarjetas tal como está. Se revisará como *challenger* en la Fase 5.

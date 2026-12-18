@@ -1,4 +1,4 @@
-# ADR 0003 — Sustituto de Pinnacle desde 2025-26 (PENDIENTE DE TU DECISIÓN)
+# ADR 0003 — Sustituto de Pinnacle desde 2025-26 (ACEPTADA, 2026-12-18)
 
 **Problema.** Pinnacle cubre el 41 % de 2025-26 y el 0 % de 2026-27. Sin él no hay p_sharp para decidir hoy.
 
@@ -14,6 +14,8 @@
 - Para **benchmark y CLV**, el cierre de Betfair Exchange equivale al de Pinnacle: no hay diferencia medible.
 - Para **decidir antes del partido**, la media del mercado sin margen está a 0,0003 de Pinnacle, y Betfair Exchange pre-cierre está claramente peor en 1X2 (es probable que la liquidez del exchange el viernes sea baja).
 
-**Recomendación (no aplicada).** Tomar como p_sharp de decisión la media del mercado pre-cierre sin margen, y como referencia de CLV el cierre de Betfair Exchange. Requiere una fuente en vivo de esas cuotas. football-data publica un fichero de próximos partidos con cuotas que no se ha ingerido: es trabajo de las Fases 3-4.
+**Decisión aceptada por el usuario.** Tomar como p_sharp de decisión la media del mercado pre-cierre sin margen, y como referencia de CLV el cierre de Betfair Exchange. Requiere una fuente en vivo de esas cuotas. football-data publica un fichero de próximos partidos con cuotas que no se ha ingerido: es trabajo de las Fases 3-4.
 
 **Riesgo.** La "media del mercado" incluye casas *soft*. Si Winamax forma parte de esa media, comparar Winamax contra una media que lo contiene reduce el EV aparente.
+
+**Implementación:** Fases 3-4 (fuente en vivo de cuotas pre-cierre). Hay que resolver el riesgo de que Winamax forme parte de la media.
