@@ -33,7 +33,7 @@ from footvalue.schemas.enums import MarketId, Selection, SnapshotKind
 
 log = logging.getLogger(__name__)
 
-PARSER_VERSION = "football_data-1"
+PARSER_VERSION = "football_data-2"
 
 # Columna(s) de la fuente -> campo canónico. Alias según notes.txt (HG/AG).
 STAT_COLUMNS: dict[str, tuple[str, ...]] = {
@@ -47,6 +47,10 @@ STAT_COLUMNS: dict[str, tuple[str, ...]] = {
     "home_red": ("HR",), "away_red": ("AR",),
 }
 XG_COLUMNS = {"home_xg": "HxG", "away_xg": "AxG"}
+GOAL_FIELDS = ("home_goals_ft", "away_goals_ft", "home_goals_ht", "away_goals_ht")
+# Bloque de estadísticas (todo salvo goles): si una fila trae un valor inválido o
+# incoherente, el bloque entero es sospechoso (columnas desplazadas en la fuente).
+BLOCK_FIELDS = tuple(f for f in [*STAT_COLUMNS, *XG_COLUMNS] if f not in GOAL_FIELDS)
 H2H_SUFFIX = {Selection.HOME: "H", Selection.DRAW: "D", Selection.AWAY: "A"}
 TOTALS_LINE = 2.5
 TOTALS_SUFFIX = {Selection.OVER: ">2.5", Selection.UNDER: "<2.5"}
@@ -120,12 +124,14 @@ def parse(content: bytes, *, odds_columns: dict[str, OddsColumnsConfig],
             stats.issue(f"línea {idx}: {exc}")
             continue
         values: dict[str, float | int | None] = {}
+        bad_block = False
         for field_name, columns in STAT_COLUMNS.items():
             raw = next((rec[c] for c in columns if c in rec), None)
             try:
                 values[field_name] = parse_int(raw)
             except ValueError:
                 values[field_name] = None
+                bad_block = bad_block or field_name in BLOCK_FIELDS
                 stats.add("values_invalid")
                 stats.issue(f"línea {idx}: valor no entero en {columns[0]}='{raw}'")
         for field_name, column in XG_COLUMNS.items():
@@ -133,12 +139,36 @@ def parse(content: bytes, *, odds_columns: dict[str, OddsColumnsConfig],
                 values[field_name] = parse_float(rec.get(column))
             except ValueError:
                 values[field_name] = None
+                bad_block = True
                 stats.add("values_invalid")
+        _enforce_consistency(values, bad_block, idx, stats)
         row = FDRow(idx, rec.get("Div") or None, match_date, kickoff, home, away,
                     rec.get("Referee") or None, values)
         _collect_odds(rec, row, odds_columns, closing_suffix, stats)
         rows.append(row)
     return FDParsed(rows, total, stats)
+
+
+def _enforce_consistency(values: dict[str, float | int | None], bad_block: bool, line_no: int,
+                         stats: LoadStats) -> None:
+    """Anula datos incoherentes en vez de cargarlos como válidos."""
+    reasons = []
+    for side in ("home", "away"):
+        shots, on_target = values.get(f"{side}_shots"), values.get(f"{side}_shots_on_target")
+        if shots is not None and on_target is not None and on_target > shots:
+            reasons.append(f"{side}: tiros a puerta ({on_target}) > tiros ({shots})")
+        ht, ft = values.get(f"{side}_goals_ht"), values.get(f"{side}_goals_ft")
+        if ht is not None and ft is not None and ht > ft:
+            values[f"{side}_goals_ht"] = None
+            stats.add("values_inconsistent")
+            stats.issue(f"línea {line_no}: {side}: goles al descanso ({ht}) > finales ({ft}); "
+                        f"se anulan los del descanso")
+    if bad_block or reasons:
+        for field_name in BLOCK_FIELDS:
+            values[field_name] = None
+        stats.add("stat_blocks_discarded")
+        stats.issue(f"línea {line_no}: bloque de estadísticas descartado (columnas inválidas o "
+                    f"incoherentes{': ' + '; '.join(reasons) if reasons else ''})")
 
 
 def _collect_odds(rec: dict[str, str], row: FDRow, odds_columns: dict[str, OddsColumnsConfig],

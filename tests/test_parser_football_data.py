@@ -82,3 +82,23 @@ def test_invalid_rows_counted_not_crashing(config):
     assert parsed.stats.counts["rows_invalid"] == 1
     assert parsed.stats.counts["values_invalid"] == 1 and parsed.stats.counts["odds_invalid"] == 1
     assert parsed.rows[0].stats["home_corners"] is None
+
+
+def test_corrupt_source_row_discards_stats_block(config):
+    """Fila real corrupta en football-data (G1 2026-27): no se carga como dato válido."""
+    parsed = _parse(config, "football_data/G1_2026-2027_corrupt_row.trim.csv")
+    good, bad = parsed.rows
+    assert good.stats["home_shots"] == 13 and good.stats["home_xg"] == pytest.approx(0.55)
+    assert bad.stats["home_goals_ft"] == 0 and bad.stats["away_goals_ft"] == 3  # goles coherentes
+    for field_name in fd.BLOCK_FIELDS:
+        assert bad.stats[field_name] is None, field_name
+    assert parsed.stats.counts["stat_blocks_discarded"] == 1
+
+
+def test_half_time_goals_above_full_time_are_dropped(config):
+    content = b"Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,HTHG,HTAG,HS,HST\nE0,10/08/2024,A,B,1,0,2,0,5,3\n"
+    parsed = fd.parse(content, odds_columns=config.sources.football_data.odds_columns,
+                      closing_suffix="C")
+    row = parsed.rows[0]
+    assert row.stats["home_goals_ht"] is None and row.stats["home_goals_ft"] == 1
+    assert row.stats["home_shots"] == 5  # el resto del bloque es coherente: se conserva
