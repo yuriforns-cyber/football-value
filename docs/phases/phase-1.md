@@ -51,6 +51,18 @@ Otros comandos: `make ingest-reparse`, `make coverage` y `make api-football-leag
 
 La temporada en curso (2026-27) se vuelve a descargar cuando han pasado más de 24 h (`refresh_after_hours`). Si el contenido no ha cambiado, no se escribe un fichero nuevo.
 
+## Operación (añadido al cierre de la fase, a petición tuya)
+
+| Comando | Qué hace |
+|---|---|
+| `make backup` | Copia en caliente de la base y del crudo. Después comprueba la integridad, escribe un manifiesto (sha256 y conteos) y hace una **restauración de prueba** en un fichero temporal comparando los conteos. Conserva las últimas `backup.keep_last` copias. |
+| `make restore` | Restaura la última copia (o `FILE=...`). Verifica sha256 e integridad y aparta la base actual sin borrarla. El crudo solo se restaura si falta. |
+| `make health` | Error si una fuente activa lleva N días sin contenido nuevo (solo en temporada), si una liga en curso lleva N días sin partidos, o si hay crudo con error. Avisa de trabajos fallidos y entidades pendientes. Sale con código 1 si hay errores. También se ejecuta al final de `make ingest`. |
+
+Prueba real del 2026-12-18: copia de 1.698.568 filas con restauración de prueba correcta; `make restore` sobre la base del proyecto dejó una base idéntica y apartó la anterior. Hoy `make health` falla, como debe: Understat y API-Football nunca han aportado datos.
+
+Levantar el sistema en otra máquina: [docs/recovery.md](../recovery.md).
+
 ## Estado real de cada fuente
 
 | Fuente | Estado | Detalle |

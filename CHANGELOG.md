@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.2.1] — 2026-12-18 — Cierre de la Fase 1 (CERRADA)
+
+### Añadido
+- `make backup` y `make restore`: copia verificada de la base y del crudo con restauración de prueba automática. Probado restaurando de verdad la base del proyecto.
+- `make health`: aviso fuerte si una fuente o una liga dejan de aportar datos, o si hay crudo con error. Se ejecuta también al final de `make ingest`.
+- `docs/roadmap.md` (plan de mejoras por fases) y `docs/recovery.md`.
+
 ## [0.2.0] — 2026-12-18 — Fase 1: ingesta
 
 Aceptación verificada con datos reales: `make ingest` carga 16 ligas × 11 temporadas
