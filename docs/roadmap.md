@@ -39,8 +39,8 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 | Migraciones de esquema versionadas | 0-1 | ✅ `footvalue/db/migrations/` |
 | Modo `dry-run` de todo el flujo sin escribir en base | 3-4 | ✅ `make quote` (Fase 3) e interruptor en la ficha (Fase 4). |
 | Health check: aviso fuerte si una fuente lleva N días sin datos nuevos | 1 | ✅ `make health` (también al final de `make ingest`) |
-| Scheduler con reintentos y cola de errores revisable | 5 | 🔜 Cola de errores ya disponible: `ingest_jobs` y `make review`. |
-| Runbook: qué hacer si una fuente cambia de formato | 5 | 🔜 |
+| Scheduler con reintentos y cola de errores revisable | 5 | ✅ `make daily` (con reintentos; programable con cron, ver runbook) + `ingest_jobs`/`make review`. |
+| Runbook: qué hacer si una fuente cambia de formato | 5 | ✅ `docs/runbook.md` |
 
 ## Calidad del modelo (Fases 2 y 5)
 
@@ -49,12 +49,12 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 | Calibración por segmentos (liga, rango de cuota, local/visitante) | 2 | ✅ |
 | Test de regresión del modelo con ficheros dorados | 2 | ✅ |
 | Intervalos de credibilidad en las probabilidades | 3 | 🔁 Sustituido por un encogimiento empírico del EV (ADR 0007): con w = 0, la incertidumbre relevante es la de la línea sharp, y se mide con datos. |
-| Champion/challenger | 5 | 🔜 Un modelo nuevo solo sustituye al actual si lo bate fuera de muestra. |
-| Detección de drift | 5 | 🔜 |
+| Champion/challenger | 5 | ✅ `make challenger CONFIG=...` (primer uso: semivida 180 frente a 365 → se mantiene 365). |
+| Detección de drift | 5 | ✅ En el informe de evaluación (11 avisos en 2026-27: tarjetas en Italia y Portugal, goles). |
 
 ## Producto (Fase 4)
 
-✅ Ordenar candidatos por EV y filtrar por mercado, señal y cuota · ✅ plantillas de motivo de rechazo · ✅ historial navegable (la columna de CLV llega en la Fase 5) · ✅ exportación a CSV de la ficha y del historial.
+✅ Ordenar candidatos por EV y filtrar por mercado, señal y cuota · ✅ plantillas de motivo de rechazo · ✅ historial navegable con CLV por apuesta (Fase 5) · ✅ exportación a CSV de la ficha y del historial.
 
 ## Documentación
 

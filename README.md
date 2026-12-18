@@ -2,7 +2,7 @@
 
 Motor local de detección de valor en apuestas de fútbol. Dado un partido introducido a mano, calcula cuotas justas por mercado, las compara con la cuota de la casa, calcula EV y propone un stake (Kelly fraccional). La decisión final es siempre manual. Todo queda registrado para medir CLV y rendimiento.
 
-**Estado: Fase 4 (interfaz) completada.** `make ui` abre la ficha de decisión. Fase 2: el modelo no bate a la línea sharp (w = 0). Detalle en [docs/phases/](docs/phases/).
+**Estado: las 6 fases (0-5) construidas.** `make ui` para decidir, `make daily` para el día a día, `make evaluate` para medir. Fase 2: el modelo no bate a la línea sharp (w = 0). Detalle en [docs/phases/](docs/phases/) y [docs/runbook.md](docs/runbook.md).
 
 ## Requisitos
 
@@ -46,7 +46,7 @@ footvalue/
   calibration/              # Fase 2: de-vig, métricas, w, informe
   valuation/                # Fase 3: EV, stake, libro, riesgo, motor
   ui/                       # Fase 4: service.py (lógica) + app.py (Streamlit)
-  evaluation/               # Fase 5
+  evaluation/               # Fase 5: liquidación, CLV, métricas, drift, challenger
 data/raw/<fuente>/<fecha>/  # crudo inmutable + .meta.json (Fase 1)
 data/manual/<fuente>/       # fallback manual por CSV (mismo parser)
 reports/                    # informes (ingest_coverage.csv)
@@ -65,7 +65,7 @@ tests/
 | 2 | Modelo y calibración | ✅ [docs/phases/phase-2.md](docs/phases/phase-2.md) |
 | 3 | Valor y stake | ✅ [docs/phases/phase-3.md](docs/phases/phase-3.md) |
 | 4 | Interfaz | ✅ [docs/phases/phase-4.md](docs/phases/phase-4.md) |
-| 5 | Evaluación | Pendiente |
+| 5 | Evaluación | ✅ [docs/phases/phase-5.md](docs/phases/phase-5.md) |
 
 ## Convenciones
 

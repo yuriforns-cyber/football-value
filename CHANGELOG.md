@@ -2,6 +2,28 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.6.0] — 2026-12-18 — Fase 5: evaluación
+
+Código de evaluación completo y testado sobre resultados y cierres reales (212 tests). Tu base aún
+no tiene decisiones: el informe sobre datos reales dirá «Sin datos» hasta que registres apuestas.
+
+### Añadido
+- Liquidación automática con la regla de Winamax en tarjetas. Los rechazos con señal se liquidan de forma hipotética para medir vetos.
+- CLV contra el cierre sharp sin margen (Betfair Exchange → Pinnacle → media), contra el cierre medio y contra tu casa.
+- Métricas con IC (yield, ROI, acierto, CLV, drawdown), aviso de no concluyente por debajo de 500 apuestas, y comparativa con y sin vetos y por motivo.
+- Drift de la temporada frente al histórico; champion/challenger.
+- Página «Evaluación» en la app; CLV en el historial.
+- Stop por CLV conectado a datos reales.
+- `make evaluate`, `challenger`, `book-closing` y `daily` (con reintentos). Runbook.
+- Migración `0005_evaluation`.
+
+### Cambiado
+- API-Football desactivada en la config (cuenta bloqueada por el proveedor).
+
+### Hallazgos
+- Drift 2026-27: tarjetas mucho más bajas en Serie A (z = −5,5), Serie B y Portugal; más goles en varias ligas.
+- Champion/challenger confirma en holdout la semivida de 365 días frente a 180.
+
 ## [0.5.1] — 2026-12-18 — Pendientes del usuario: tarjetas Winamax y API-Football
 
 ### Cambiado
