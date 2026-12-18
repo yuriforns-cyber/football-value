@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from footvalue.models.counts import fit_count_model
+from footvalue.models.counts import card_points, fit_count_model
 from footvalue.models.dataset import ODDS_BOOKS, Timing, column_registry, pre_match_view
 from footvalue.models.goals import fit_goals
 from footvalue.schemas.config import AppConfig
@@ -104,8 +104,7 @@ def predict_block(block_pre: pd.DataFrame, train: pd.DataFrame, as_of: pd.Timest
         "away": float((train["hg"] < train["ag"]).mean()),
     }
     naive_ou = _naive_over(train, tr_goals, ou_lines, as_of)
-    cc = config.cards_counting
-    tr_cards = (train["hy"] + train["ay"]) * cc.yellow + (train["hr"] + train["ar"]) * cc.red
+    tr_cards = card_points(train["hy"] + train["ay"], train["hr"] + train["ar"], train["league"], config)
     naive_cards = _naive_over(train, tr_cards, card_lines, as_of)
     naive_corners = _naive_over(train, train["hc"] + train["ac"], corner_lines, as_of)
 
@@ -189,13 +188,13 @@ def run_backtest(df: pd.DataFrame, config: AppConfig, opts: BacktestOptions = Ba
 
 def attach_outcomes(preds: pd.DataFrame, df: pd.DataFrame, config: AppConfig) -> pd.DataFrame:
     """Añade el resultado (0/1) DESPUÉS de predecir. NaN si falta el dato."""
-    cc = config.cards_counting
     m = df.set_index("match_id")
     out = preds.copy()
     hg, ag = out["match_id"].map(m["hg"]), out["match_id"].map(m["ag"])
     goals = hg + ag
-    cards = ((out["match_id"].map(m["hy"]) + out["match_id"].map(m["ay"])) * cc.yellow
-             + (out["match_id"].map(m["hr"]) + out["match_id"].map(m["ar"])) * cc.red)
+    cards = pd.Series(card_points(out["match_id"].map(m["hy"]) + out["match_id"].map(m["ay"]),
+                                  out["match_id"].map(m["hr"]) + out["match_id"].map(m["ar"]),
+                                  out["match_id"].map(m["league"]), config), index=out.index)
     corners = out["match_id"].map(m["hc"]) + out["match_id"].map(m["ac"])
     y = pd.Series(np.nan, index=out.index)
     is_1x2 = out["market"] == MarketId.MATCH_ODDS_1X2.value

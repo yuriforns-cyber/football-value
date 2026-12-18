@@ -30,6 +30,22 @@ from footvalue.models.goals import GoalsModel, decay_weights
 from footvalue.schemas.config import AppConfig
 
 
+# --------------------------------------------------------------- puntos de tarjeta
+def card_points(yellow, red, leagues, config: AppConfig):
+    """Puntos de tarjeta según la regla de liquidación (Winamax: amarilla 1, roja 2,
+    doble amarilla 3). football-data no cuenta en Inglaterra/Escocia la primera
+    amarilla de una doble amarilla: se suma cuota_doble_amarilla × rojas × peso de
+    la amarilla (corrección media, porque la fuente no distingue el tipo de roja)."""
+    cc = config.cards_counting
+    pts = yellow * cc.yellow + red * cc.red
+    share = cc.uk_second_yellow_share
+    if share:
+        uk = pd.Series(leagues).map(
+            lambda code: not config.league(code).yellow_includes_second_yellow).to_numpy()
+        pts = pts + np.where(uk, share * cc.yellow * red, 0.0)
+    return pts
+
+
 # --------------------------------------------------------------- NB2 penalizada
 @dataclass
 class Group:
@@ -195,9 +211,8 @@ def fit_count_model(kind: str, train: pd.DataFrame, as_of: pd.Timestamp, goals: 
                     config: AppConfig, warm: CountModel | None = None) -> CountModel | None:
     mcfg = config.model
     if kind == "cards":
-        cc = config.cards_counting
-        train = train.assign(hcards=train["hy"] * cc.yellow + train["hr"] * cc.red,
-                             acards=train["ay"] * cc.yellow + train["ar"] * cc.red)
+        train = train.assign(hcards=card_points(train["hy"], train["hr"], train["league"], config),
+                             acards=card_points(train["ay"], train["ar"], train["league"], config))
         own = {"y": ("hcards", "acards"), "fouls": ("hf", "af")}
     else:
         own = {"y": ("hc", "ac"), "shots": ("hs", "as_")}
