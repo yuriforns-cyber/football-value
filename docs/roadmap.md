@@ -16,20 +16,20 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 
 | Punto | Fase | Estado / nota |
 |---|---|---|
-| Log estructurado en JSON con `run_id` y versiones de modelo y config en cada línea | 3 | 🔜 |
-| Tabla de auditoría de cambios de config | 3 | 🔁 Snapshot de la config por ejecución, indexado por `config_version`, más el historial de git. Una tabla propia duplicaría a git para un único usuario. |
-| Snapshots de config por ejecución | 3 | 🔜 El backtest de la Fase 2 ya guarda la config junto a sus resultados. |
-| Registro de la casa usada y de si la cuenta tiene límite | 3-4 | 🔜 Como histórico con fechas: el límite cambia el stake real y sesga los datos. |
+| Log estructurado en JSON con `run_id` y versiones de modelo y config en cada línea | 3 | ✅ `logs/footvalue.jsonl` |
+| Tabla de auditoría de cambios de config | 3 | ✅🔁 Snapshot de la config por ejecución, indexado por `config_version`, más el historial de git. Una tabla propia duplicaría a git para un único usuario. |
+| Snapshots de config por ejecución | 3 | ✅ Tablas `config_snapshots` y `runs`. |
+| Registro de la casa usada y de si la cuenta tiene límite | 3-4 | ✅ `bookmaker_accounts` (histórico); el límite recorta el stake. Como histórico con fechas: el límite cambia el stake real y sesga los datos. |
 
 ## Gestión de riesgo (Fase 3)
 
 | Punto | Fase | Estado / nota |
 |---|---|---|
-| Stop-loss diario y semanal con bloqueo automático | 3 | 🔜 Se añade un stop por drawdown y un stop por "modelo roto": CLV medio negativo en las últimas N apuestas. |
-| Límite de exposición por liga, mercado y equipo (apuestas correlacionadas) | 3 | 🔜 Incluye el límite por partido. |
-| Cuota mínima y máxima por mercado; stake mínimo por liquidez | 3 | 🔜 |
-| Enfriamiento tras X apuestas perdedoras seguidas | 3 | 🔁 Se registra aparte para medir su coste: con EV+ las rachas largas son normales y no indican fallo del modelo. |
-| Kill switch manual de un comando | 3 | 🔜 |
+| Stop-loss diario y semanal con bloqueo automático | 3 | ✅ Se añade un stop por drawdown y un stop por "modelo roto": CLV medio negativo en las últimas N apuestas. |
+| Límite de exposición por liga, mercado y equipo (apuestas correlacionadas) | 3 | ✅ Incluye el límite por partido. |
+| Cuota mínima y máxima por mercado; stake mínimo por liquidez | 3 | ✅ |
+| Enfriamiento tras X apuestas perdedoras seguidas | 3 | ✅🔁 Se registra aparte para medir su coste: con EV+ las rachas largas son normales y no indican fallo del modelo. |
+| Kill switch manual de un comando | 3 | ✅ `make kill` / `make unkill` |
 
 ## Operación (Fases 1 y 5)
 
@@ -48,7 +48,7 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 |---|---|---|
 | Calibración por segmentos (liga, rango de cuota, local/visitante) | 2 | ✅ |
 | Test de regresión del modelo con ficheros dorados | 2 | ✅ |
-| Intervalos de credibilidad en las probabilidades | 3 | 🔜 Se usan para el "EV con encogimiento" de la Fase 3. |
+| Intervalos de credibilidad en las probabilidades | 3 | 🔁 Sustituido por un encogimiento empírico del EV (ADR 0007): con w = 0, la incertidumbre relevante es la de la línea sharp, y se mide con datos. |
 | Champion/challenger | 5 | 🔜 Un modelo nuevo solo sustituye al actual si lo bate fuera de muestra. |
 | Detección de drift | 5 | 🔜 |
 

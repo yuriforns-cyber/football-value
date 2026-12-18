@@ -2,6 +2,27 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.4.0] — 2026-12-18 — Fase 3: valor y stake
+
+Aceptación: tests unitarios de EV y de recorte de stake por topes y bankroll (40 tests de la fase;
+184 en total).
+
+### Añadido
+- EV con comisión, cuota justa y EV encogido calibrado con datos (1X2 b = 0,56; O/U b = 0,86, por tramo de cuota). Ver ADR 0007.
+- Umbral por mercado = max(suelo de config, calibrado).
+- Kelly fraccional 0,25 con topes: % por apuesta, exposición diaria, exposición abierta por partido, equipo, liga y mercado, y límite de la cuenta. Redondeo hacia abajo y stake mínimo.
+- Bloqueos de riesgo: kill switch, stop diario y semanal, drawdown, enfriamiento por racha, stop por CLV (pendiente de datos de la Fase 5) y cuenta cerrada. Auditoría en `risk_events`, de solo inserción.
+- Histórico de cuentas por casa (`bookmaker_accounts`).
+- Log JSON con `run_id` y versiones; snapshot de config y registro de cada ejecución.
+- Comandos `make calibrate-value`, `quote` (dry-run), `kill`, `unkill`, `account` y `risk-status`.
+- Migración `0003_risk`.
+
+### Cambiado
+- `config.yaml`: secciones `risk` y `value`; topes de exposición; `betting_enabled`, `min_odds` y `max_odds` por mercado. Los córners quedan como no apostables.
+
+### Corregido
+- El P&L de las apuestas pendientes fallaba cuando el resultado llegaba como NaN desde pandas.
+
 ## [0.3.0] — 2026-12-18 — Fase 2: modelo y calibración (CERRADA)
 
 Aceptada por el usuario: desviaciones de la especificación (ADR 0006), sustituto de Pinnacle
