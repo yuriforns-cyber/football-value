@@ -349,3 +349,37 @@ def test_register_run_snapshots_config_once(db, config):
     assert v1 == v2
     assert db.execute("SELECT COUNT(*) FROM config_snapshots").fetchone()[0] == 1
     assert db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 2
+
+
+# --------------------------------------------------------------- invariantes (revisión de cierre)
+def test_stake_invariants_random():
+    """10.000 casos aleatorios: el stake nunca viola un tope ni las reglas básicas."""
+    rng = np.random.default_rng(20261218)
+    names = ["exposición_diaria", "partido", "equipo_local", "liga", "mercado", "límite_cuenta"]
+    for _ in range(10_000):
+        bankroll = float(rng.uniform(0, 20_000))
+        p = float(rng.uniform(0.02, 0.98))
+        odds = float(rng.uniform(1.01, 15))
+        commission = float(rng.choice([0.0, 0.02, 0.05]))
+        remaining = {n: float(rng.uniform(-50, 400)) for n in names if rng.random() < 0.5}
+        lim = StakeLimits(bankroll, 0.25, 0.02, 1.0, 0.5, remaining)
+        r = propose_stake(p, odds, lim, commission)
+        assert r.stake >= 0
+        assert r.stake <= bankroll * 0.02 + 1e-9
+        assert all(r.stake <= max(0.0, cap) + 1e-9 for cap in remaining.values())
+        assert r.stake <= r.kelly_stake + 1e-9
+        assert abs(r.stake / 0.5 - round(r.stake / 0.5)) < 1e-9
+        assert r.stake == 0 or r.stake >= 1.0
+        if expected_value(p, odds, commission) <= 0:
+            assert r.stake == 0
+
+
+def test_stop_events_recorded_once_per_local_day(book, config):
+    """00:30 en Madrid (23:30 UTC del día anterior) y 22:00 en Madrid = mismo día local."""
+    db, add = book
+    early = datetime(2026, 12, 17, 23, 30, tzinfo=UTC)          # 18/12 00:30 Madrid
+    add(300, 2.0, "loss", decided=early - timedelta(minutes=20), settled=early - timedelta(minutes=5))
+    _blocks(db, config, now=early)
+    _blocks(db, config, now=datetime(2026, 12, 18, 21, 0, tzinfo=UTC))   # 22:00 Madrid
+    kinds = [r[0] for r in db.execute("SELECT kind FROM risk_events")]
+    assert kinds.count("stop_daily") == 1

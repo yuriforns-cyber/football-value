@@ -239,6 +239,18 @@ def _resolve_team(conn, name: str | None):
     return row["team_id"]
 
 
+def _resolve_match(conn, league: str, home_id, away_id):
+    """match_id del partido (si ya existe en la base) para el tope por partido."""
+    if home_id is None or away_id is None:
+        return None
+    row = conn.execute(
+        "SELECT m.match_id FROM matches m JOIN competitions c USING (competition_id) "
+        "WHERE c.code = ? AND m.home_team_id = ? AND m.away_team_id = ? "
+        "AND m.match_date >= date('now', '-1 day') ORDER BY m.match_date LIMIT 1",
+        (league, home_id, away_id)).fetchone()
+    return row["match_id"] if row else None
+
+
 def _cmd_quote(args: argparse.Namespace) -> int:
     """Valoración de una candidata. DRY-RUN: no escribe nada en la base."""
     import json
@@ -277,11 +289,14 @@ def _cmd_quote(args: argparse.Namespace) -> int:
                 return 2
             p_final = p_sharp
             note = f"p_final = p_sharp (w = {w:g} según el backtest de la Fase 2)"
+        home_id, away_id = _resolve_team(conn, args.home), _resolve_team(conn, args.away)
+        match_id = _resolve_match(conn, args.league, home_id, away_id)
+        if match_id is None and home_id is not None and away_id is not None:
+            log.warning("Partido aún no cargado en la base: el tope por partido no puede ver "
+                        "apuestas abiertas de este partido (sí aplican los de equipo y liga)")
         cand = Candidate(market=market.value, selection=args.selection, odds=args.odds,
                          bookmaker=args.bookmaker, p_final=p_final, league=args.league,
-                         home_team_id=_resolve_team(conn, args.home),
-                         away_team_id=_resolve_team(conn, args.away),
-                         match_key=f"{args.league}|{args.home}|{args.away}" if args.home else None,
+                         home_team_id=home_id, away_team_id=away_id, match_key=match_id,
                          line=args.line, p_model=p_model, p_sharp=p_sharp)
         result = assess(cand, config, conn, utc_now(), calibration=load_calibration(config.paths.models_dir),
                         record=False, run_id=args.run_id)

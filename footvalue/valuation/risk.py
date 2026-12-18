@@ -125,7 +125,7 @@ def evaluate_blocks(conn: sqlite3.Connection, config: AppConfig, ledger: LedgerS
         blocks.append(Block("stop_clv", f"CLV medio {sum(window) / len(window):+.2%} en las últimas "
                                         f"{r.clv_window} apuestas: posible modelo roto"))
     if record:
-        _record_new(conn, blocks, now, run_id)
+        _record_new(conn, blocks, now, run_id, r.timezone)
     return blocks
 
 
@@ -134,15 +134,21 @@ _EVENT_KIND = {"stop_daily": "stop_daily", "stop_weekly": "stop_weekly",
 
 
 def _record_new(conn: sqlite3.Connection, blocks: list[Block], now: datetime,
-                run_id: str | None) -> None:
-    """Registra cada stop automático una sola vez por día (auditoría sin ruido)."""
-    day = now.date().isoformat()
+                run_id: str | None, timezone: str) -> None:
+    """Registra cada stop automático una sola vez por día LOCAL (el mismo día que usan
+    los stops), para tener auditoría sin ruido."""
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo(timezone)
+    local = now.astimezone(tz)
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
     for b in blocks:
         kind = _EVENT_KIND.get(b.kind)
         if kind is None:
             continue
-        seen = conn.execute("SELECT 1 FROM risk_events WHERE kind = ? AND substr(created_at, 1, 10) = ?",
-                            (kind, day)).fetchone()
+        seen = next((1 for (created,) in conn.execute(
+            "SELECT created_at FROM risk_events WHERE kind = ?", (kind,))
+            if parse_iso(created) >= start and parse_iso(created) < start + timedelta(days=1)), None)
         if seen is None:
             record_event(conn, kind, b.reason, now, run_id=run_id)
             log.warning("BLOQUEO DE RIESGO: %s", b.reason)
