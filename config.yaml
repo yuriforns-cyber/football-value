@@ -15,6 +15,7 @@ paths:
   logs_dir: logs
   reports_dir: reports
   backups_dir: data/backups
+  models_dir: data/models
 
 database:
   engine: sqlite            # migrable a postgres (ver README)
@@ -94,10 +95,26 @@ staking:
 # Modelo (Fase 2). Valores PROVISIONALES salvo la semivida.
 # -----------------------------------------------------------------------------
 model:
-  version: "0.0.0"
-  time_decay_half_life_days: 180
-  xg_min_matches: 10               # PROVISIONAL: muestra mínima para usar xG
+  version: "0.1.0"
+  seed: 20261218                   # semilla única (bootstrap); los ajustes son deterministas
+  time_decay_half_life_days: 365    # ajustado en validación 2019-21 (180 empeora); ver informe
+  min_weight: 0.02                 # filas con peso de decaimiento menor no entran (~1.000 días)
+  xg_min_matches: 10               # partidos con xG en la ventana, por equipo, para usarlo
+  xg_weight: 0.0                   # PROVISIONAL: 0 hasta medir su efecto (ablación en el informe)
   dixon_coles: true
+  max_count: 30                    # truncado de distribuciones de conteo (goles, tarjetas, córners)
+  goals:
+    prior_sd: 0.25                 # regularización (prior normal); ajustado en validación
+    use_rest: false                # ablación: el descanso EMPEORA el log-loss (solo hay partidos de liga)
+    rest_cap_days: 7               # diferencia de descanso se trunca a ±7 días
+    rho_bounds: [-0.2, 0.2]
+  cards:
+    prior_sd_team: 0.25
+    prior_sd_referee: 0.2
+    use_fouls_offset: true
+  corners:
+    prior_sd_team: 0.25
+    use_pace: true
 
 # -----------------------------------------------------------------------------
 # Mercados MVP. ev_threshold PROVISIONAL: se calibra en Fase 3 con margen y
@@ -237,6 +254,17 @@ backtest:
   scheme: temporal                  # única opción admitida
   min_train_seasons: 3
   refit_every_days: 7
+  workers: 4                        # ligas en paralelo (resultado idéntico con 1)
+  reliability_bins: 10
+  blend_weight_grid_step: 0.01
+  odds_buckets: [1.0, 1.5, 2.0, 3.0, 5.0, 1000.0]
+  sharp_candidates: [pinnacle, betfair_exchange]
+  # Hiperparámetros del modelo de goles: se eligen SOLO con las primeras temporadas
+  # de test (validación); el veredicto se da con las posteriores (holdout).
+  tuning:
+    validation_seasons: 2
+    prior_sd: [0.2, 0.25, 0.35]
+    half_life_days: [270, 365, 540]
 
 evaluation:
   min_bets_per_market: 500

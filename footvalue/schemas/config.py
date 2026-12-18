@@ -35,6 +35,7 @@ class PathsConfig(StrictModel):
     logs_dir: Path
     reports_dir: Path
     backups_dir: Path
+    models_dir: Path
 
 
 class DatabaseConfig(StrictModel):
@@ -132,11 +133,36 @@ class StakingConfig(StrictModel):
         return self
 
 
+class GoalsModelConfig(StrictModel):
+    prior_sd: float = Field(gt=0)
+    use_rest: bool
+    rest_cap_days: int = Field(ge=1)
+    rho_bounds: tuple[float, float]
+
+
+class CardsModelConfig(StrictModel):
+    prior_sd_team: float = Field(gt=0)
+    prior_sd_referee: float = Field(gt=0)
+    use_fouls_offset: bool
+
+
+class CornersModelConfig(StrictModel):
+    prior_sd_team: float = Field(gt=0)
+    use_pace: bool
+
+
 class ModelConfig(StrictModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
+    seed: int
     time_decay_half_life_days: float = Field(gt=0)
+    min_weight: float = Field(gt=0, lt=1)
     xg_min_matches: int = Field(ge=0)
+    xg_weight: float = Field(ge=0, le=1)
     dixon_coles: bool
+    max_count: int = Field(ge=10)
+    goals: GoalsModelConfig
+    cards: CardsModelConfig
+    corners: CornersModelConfig
 
 
 class MarketConfig(StrictModel):
@@ -310,10 +336,22 @@ class NullPolicyConfig(StrictModel):
     group_by: list[str]
 
 
+class TuningConfig(StrictModel):
+    validation_seasons: int = Field(ge=1)
+    prior_sd: list[float] = Field(min_length=1)
+    half_life_days: list[float] = Field(min_length=1)
+
+
 class BacktestConfig(StrictModel):
     scheme: Literal["temporal"]  # validación aleatoria prohibida
     min_train_seasons: int = Field(ge=1)
     refit_every_days: int = Field(ge=1)
+    workers: int = Field(ge=1)
+    reliability_bins: int = Field(ge=2)
+    blend_weight_grid_step: float = Field(gt=0, le=0.5)
+    odds_buckets: list[float] = Field(min_length=2)
+    sharp_candidates: list[str] = Field(min_length=1)
+    tuning: TuningConfig
 
 
 class EvaluationConfig(StrictModel):
