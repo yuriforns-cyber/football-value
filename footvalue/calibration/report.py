@@ -217,7 +217,7 @@ def run_and_report(conn, config: AppConfig, reports_dir: Path, models_dir: Path,
             "avg_pre_vs_pinnacle_pre": _compare(f, "p_avg_pre", "p_sharp_pre", config)}
 
     if ablations:
-        metrics["ablations"] = _ablations(df, config, preds)
+        metrics["ablations"] = _ablations(df, config, preds, validation, holdout)
 
     weights_doc = {"run_id": run_id, "dataset_hash": data_hash, "config_version": cfg_version,
                    "model_version": config.model.version, "created_at": iso(started),
@@ -244,33 +244,37 @@ def run_and_report(conn, config: AppConfig, reports_dir: Path, models_dir: Path,
     return out
 
 
-def _ablations(df: pd.DataFrame, config: AppConfig, base: pd.DataFrame) -> dict:
-    """Efecto de cada variable del modelo de goles en log-loss fuera de muestra."""
-    res = {}
-    flip_rest = not config.model.goals.use_rest
-    variants = {("con_descanso" if flip_rest else "sin_descanso"):
-                (BacktestOptions(use_rest=flip_rest, count_models=False), SHARP_MARKETS)}
+def _ablations(df: pd.DataFrame, config: AppConfig, base: pd.DataFrame,
+               validation: list[str], holdout: list[str]) -> dict:
+    """Efecto de cada variable fuera de muestra, por separado en validación (donde se
+    decide) y en holdout (donde se confirma). Cada variante invierte UNA variable."""
+    g, c = config.model.goals, config.model
+    counts_cards, counts_corners = (MarketId.TOTAL_CARDS.value,), (MarketId.TOTAL_CORNERS.value,)
+    variants = {
+        ("con_descanso" if not g.use_rest else "sin_descanso"):
+            (BacktestOptions(use_rest=not g.use_rest, count_models=False), SHARP_MARKETS),
+        ("tarjetas_sin_offset_faltas" if c.cards.use_fouls_offset else "tarjetas_con_offset_faltas"):
+            (BacktestOptions(use_fouls_offset=not c.cards.use_fouls_offset), counts_cards),
+        ("córners_sin_ritmo" if c.corners.use_pace else "córners_con_ritmo"):
+            (BacktestOptions(use_pace=not c.corners.use_pace), counts_corners),
+    }
     if df["hxg"].notna().any():
         variants["con_xg_0.5"] = (BacktestOptions(xg_weight=0.5, count_models=False), SHARP_MARKETS)
-    counts_markets = (MarketId.TOTAL_CARDS.value, MarketId.TOTAL_CORNERS.value)
-    variants["conteo_sin_offset_faltas_ni_ritmo"] = (
-        BacktestOptions(use_fouls_offset=not config.model.cards.use_fouls_offset,
-                        use_pace=not config.model.corners.use_pace), counts_markets)
+    res = {}
     for name, (opts, markets) in variants.items():
         alt = attach_outcomes(run_backtest(df, config, opts), df, config)
         res[name] = {}
         for market in markets:
-            b = _market_frame(base, market, 2.5 if market == MarketId.TOTAL_GOALS.value else None)
-            a = _market_frame(alt, market, 2.5 if market == MarketId.TOTAL_GOALS.value else None)
+            line = 2.5 if market == MarketId.TOTAL_GOALS.value else None
+            b, a = _market_frame(base, market, line), _market_frame(alt, market, line)
             if a.empty:
                 continue
-            if name.startswith("con_xg"):  # solo hay xG en 2026-27
-                b, a = b[b["season"] == "2026-2027"], a[a["season"] == "2026-2027"]
             merged = b[["match_id", "market", "selection", "line", "y", "season", "p_model"]].merge(
                 a[["match_id", "market", "selection", "line", "p_model"]].rename(
-                    columns={"p_model": "p_alt"}), on=["match_id", "market", "selection", "line"],
-                how="inner")
-            res[name][market] = _compare(merged, "p_alt", "p_model", config)
+                    columns={"p_model": "p_alt"}), on=["match_id", "market", "selection", "line"])
+            res[name][market] = {
+                "validación": _compare(merged[merged["season"].isin(validation)], "p_alt", "p_model", config),
+                "holdout": _compare(merged[merged["season"].isin(holdout)], "p_alt", "p_model", config)}
     return res
 
 
@@ -399,12 +403,14 @@ def render_report(m: dict, manifest: dict, weights: dict, config: AppConfig) -> 
 
     if m.get("ablations"):
         L += ["## Ablaciones (efecto de cada variable fuera de muestra)", "",
-              "Diferencia de log-loss variante − modelo base (negativo = la variante mejora).", ""]
+              "Diferencia de log-loss variante − modelo en uso (negativo = la variante mejora). "
+              "Regla: la decisión se toma con **validación**; el holdout solo confirma.", ""]
         rows = []
         for name, by_market in m["ablations"].items():
-            for market, c in by_market.items():
+            for market, per in by_market.items():
                 rows.append({"variante": name, "mercado": MARKET_NAMES[market],
-                             "partidos": c.get("n_partidos", 0), "diferencia [IC]": _fmt_ci(c)})
+                             "validación [IC]": _fmt_ci(per["validación"]),
+                             "holdout [IC]": _fmt_ci(per["holdout"])})
         L += [md_table(pd.DataFrame(rows))]
 
     L += ["## Calibración por segmentos", "",

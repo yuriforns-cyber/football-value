@@ -111,10 +111,10 @@ model:
   cards:
     prior_sd_team: 0.25
     prior_sd_referee: 0.2
-    use_fouls_offset: true
+    use_fouls_offset: true         # ablación en validación no concluyente: se mantiene (especificación)
   corners:
     prior_sd_team: 0.25
-    use_pace: true
+    use_pace: false                # ablación en validación: el ritmo EMPEORA el log-loss
 
 # -----------------------------------------------------------------------------
 # Mercados MVP. ev_threshold PROVISIONAL: se calibra en Fase 3 con margen y
