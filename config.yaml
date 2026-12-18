@@ -27,6 +27,7 @@ logging:
   level: INFO
   file: logs/footvalue.log
   format: "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+  json_file: logs/footvalue.jsonl  # log estructurado: run_id, versiones de modelo y config
 
 # -----------------------------------------------------------------------------
 # Ligas. Códigos de football-data.co.uk verificados contra su patrón de URL.
@@ -90,6 +91,36 @@ staking:
   max_daily_exposure_pct: 0.10     # SUPUESTO: tope de exposición diaria
   stake_rounding: 0.5              # SUPUESTO: redondeo de stake en EUR
   min_stake: 1.0                   # SUPUESTO: verificar mínimo real de Winamax
+  # Exposición abierta máxima (apuestas aceptadas sin liquidar), sobre bankroll.
+  # Evita apuestas correlacionadas (p. ej. 1X2 + O/U del mismo partido).
+  max_exposure_per_match_pct: 0.03   # SUPUESTO
+  max_exposure_per_team_pct: 0.04    # SUPUESTO
+  max_exposure_per_league_pct: 0.06  # SUPUESTO
+  max_exposure_per_market_pct: 0.08  # SUPUESTO
+
+# -----------------------------------------------------------------------------
+# Gestión de riesgo (Fase 3). Bloqueos automáticos de toda propuesta de stake.
+# -----------------------------------------------------------------------------
+risk:
+  timezone: Europe/Madrid          # define "día" y "semana" de los stops
+  daily_stop_loss_pct: 0.05        # SUPUESTO: pérdida realizada del día >= 5 % bankroll -> bloqueo
+  weekly_stop_loss_pct: 0.10       # SUPUESTO
+  max_drawdown_pct: 0.20           # SUPUESTO: caída desde máximo de bankroll
+  losing_streak: 8                 # SUPUESTO: con EV+ y cuota ~2 una racha de 8 es normal (~0,4 %)
+  cooldown_hours: 24
+  clv_window: 100                  # stop por "modelo roto": CLV medio <= umbral en últimas N
+  clv_stop_threshold: 0.0          #   (se activa cuando la Fase 5 calcule el CLV)
+
+# -----------------------------------------------------------------------------
+# Valor (Fase 3). EV = p·cuota_efectiva − 1. EV encogido = a + b·EV (calibrado
+# con `make calibrate-value`: EV que sobrevive al cierre según el EV pre-cierre).
+# -----------------------------------------------------------------------------
+value:
+  signal_on: shrunk                # la señal exige EV ENCOGIDO >= umbral
+  calibration_min_n: 300           # mínimo por tramo de cuota; si no, se usa el mercado
+  calibration_max_ev: 0.2          # EV pre-cierre máximo usado en el ajuste
+  default_shrink_slope: 0.5        # SUPUESTO: mercados sin datos de calibración
+  default_shrink_intercept: 0.0
 
 # -----------------------------------------------------------------------------
 # Modelo (Fase 2). Valores PROVISIONALES salvo la semivida.
@@ -117,8 +148,9 @@ model:
     use_pace: false                # ablación en validación: el ritmo EMPEORA el log-loss
 
 # -----------------------------------------------------------------------------
-# Mercados MVP. ev_threshold PROVISIONAL: se calibra en Fase 3 con margen y
-# ruido de cada mercado. devig_method documentado por mercado en Fase 2.
+# Mercados MVP. ev_threshold = EV ENCOGIDO mínimo exigido (suelo). El umbral
+# efectivo = max(suelo, umbral calibrado por `make calibrate-value`). min/max_odds:
+# rango de cuota apostable (SUPUESTO). devig_method documentado por mercado en Fase 2.
 # -----------------------------------------------------------------------------
 markets:
   - id: match_odds_1x2
@@ -127,24 +159,36 @@ markets:
     lines: []
     devig_method: shin
     ev_threshold: 0.03
+    betting_enabled: true
+    min_odds: 1.3
+    max_odds: 8.0
   - id: total_goals
     enabled: true
     selections: [over, under]
     lines: [2.5]
     devig_method: multiplicative
     ev_threshold: 0.03
+    betting_enabled: true
+    min_odds: 1.4
+    max_odds: 4.0
   - id: total_cards
     enabled: true
     selections: [over, under]
     lines: [3.5, 4.5, 5.5]           # SUPUESTO
     devig_method: multiplicative
     ev_threshold: 0.05
+    betting_enabled: true            # sin benchmark de mercado (ADR 0005)
+    min_odds: 1.4
+    max_odds: 4.0
   - id: total_corners
     enabled: true
     selections: [over, under]
     lines: [8.5, 9.5, 10.5]          # SUPUESTO
     devig_method: multiplicative
     ev_threshold: 0.05
+    betting_enabled: false           # ADR 0005: el modelo no bate al ingenuo
+    min_odds: 1.4
+    max_odds: 4.0
 
 # SUPUESTO CRÍTICO: cómo cuenta Winamax las tarjetas. Verificar en su
 # reglamento antes de la Fase 2 (p. ej. doble amarilla = 1 roja o 1+1).
