@@ -278,6 +278,15 @@ def _ablations(df: pd.DataFrame, config: AppConfig, base: pd.DataFrame,
     return res
 
 
+def rerender(run_dir: Path, config: AppConfig) -> None:
+    """Regenera report.md desde metrics.json (sin repetir el backtest)."""
+    metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    weights = json.loads((run_dir / "blend_weights.json").read_text(encoding="utf-8"))
+    (run_dir / "report.md").write_text(render_report(metrics, manifest, weights, config),
+                                       encoding="utf-8")
+
+
 def _json_default(o):
     if isinstance(o, np.integer | np.floating):
         return o.item()
@@ -309,8 +318,8 @@ def render_report(m: dict, manifest: dict, weights: dict, config: AppConfig) -> 
     L += ["## Veredicto en holdout (temporadas que no intervinieron en ningún ajuste)", "",
           f"Validación (solo para elegir hiperparámetros): {', '.join(m['validation_seasons'])}. "
           f"Holdout: {', '.join(m['holdout_seasons'])}.", "",
-          "| Mercado | Referencia | Partidos | LL modelo | LL referencia | Modelo − referencia [IC] | Veredicto |",
-          "|---|---|---|---|---|---|---|"]
+          "| Mercado | Referencia | Partidos | LL modelo | LL referencia | Brier modelo | Brier referencia | Modelo − referencia (LL) [IC] | Veredicto |",
+          "|---|---|---|---|---|---|---|---|---|"]
     ref_names = {"p_sharp_pre": "Pinnacle pre-cierre", "p_sharp_close": "Pinnacle cierre",
                  "p_naive": "ingenuo (frecuencia de liga)"}
     for market, refs in ho.items():
@@ -318,7 +327,8 @@ def render_report(m: dict, manifest: dict, weights: dict, config: AppConfig) -> 
             if not c.get("n_partidos"):
                 continue
             L.append(f"| {MARKET_NAMES[market]} | {ref_names[ref]} | {c['n_partidos']} | "
-                     f"{c['ll_p_model']:.4f} | {c[f'll_{ref}']:.4f} | {_fmt_ci(c)} | "
+                     f"{c['ll_p_model']:.4f} | {c[f'll_{ref}']:.4f} | {c['brier_p_model']:.4f} | "
+                     f"{c[f'brier_{ref}']:.4f} | {_fmt_ci(c)} | "
                      f"{_verdict(c, 'modelo', ref_names[ref])} |")
     L.append("")
     if m.get("tuning"):
