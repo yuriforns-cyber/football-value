@@ -2,7 +2,7 @@
 
 Motor local de detección de valor en apuestas de fútbol. Dado un partido introducido a mano, calcula cuotas justas por mercado, las compara con la cuota de la casa, calcula EV y propone un stake (Kelly fraccional). La decisión final es siempre manual. Todo queda registrado para medir CLV y rendimiento.
 
-**Estado: Fase 1 (ingesta) completada.** 16 ligas × 11 temporadas cargadas desde football-data. Todavía no hay modelo.
+**Estado: Fase 2 (modelo y calibración) completada.** Veredicto: el modelo no bate a la línea sharp; w = 0 en 1X2 y O/U. Detalle en [docs/phases/phase-2.md](docs/phases/phase-2.md).
 
 ## Requisitos
 
@@ -42,7 +42,8 @@ footvalue/
   db/migrations/            # SQL versionado (0001_initial.sql)
   ingest/                   # Fase 1: crudo, cola, entidades, pipeline
   ingest/parsers/           # un parser por fuente, sin red
-  models/ calibration/      # Fase 2
+  models/                   # Fase 2: dataset, goles, tarjetas/córners, backtest
+  calibration/              # Fase 2: de-vig, métricas, w, informe
   valuation/                # Fase 3
   ui/                       # Fase 4
   evaluation/               # Fase 5
@@ -50,6 +51,8 @@ data/raw/<fuente>/<fecha>/  # crudo inmutable + .meta.json (Fase 1)
 data/manual/<fuente>/       # fallback manual por CSV (mismo parser)
 reports/                    # informes (ingest_coverage.csv)
 docs/phases/                # README y supuestos de cada fase
+docs/adr/                   # decisiones de diseño (ADR)
+docs/glossary.md            # glosario de mercados, campos y métricas
 tests/
 ```
 
@@ -59,7 +62,7 @@ tests/
 |---|---|---|
 | 0 | Esqueleto | ✅ [docs/phases/phase-0.md](docs/phases/phase-0.md) |
 | 1 | Ingesta | ✅ [docs/phases/phase-1.md](docs/phases/phase-1.md) |
-| 2 | Modelo y calibración | Pendiente |
+| 2 | Modelo y calibración | ✅ [docs/phases/phase-2.md](docs/phases/phase-2.md) |
 | 3 | Valor y stake | Pendiente |
 | 4 | Interfaz | Pendiente |
 | 5 | Evaluación | Pendiente |

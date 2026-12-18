@@ -1,0 +1,12 @@
+# Registro de decisiones de arquitectura (ADR)
+
+Cada ADR recoge la decisión, la alternativa descartada, el motivo y la evidencia. Las decisiones de las Fases 0 y 1 están en `docs/phases/phase-0.md` y `phase-1.md`.
+
+| ADR | Decisión | Estado |
+|---|---|---|
+| [0001](0001-dixon-coles.md) | Poisson con corrección Dixon-Coles en lugar del Poisson bivariado completo | Aceptada |
+| [0002](0002-sharp-line-and-leakage.md) | La mezcla usa Pinnacle **pre-cierre**; el cierre solo sirve de benchmark | Aceptada |
+| [0003](0003-pinnacle-replacement.md) | Sustituto de Pinnacle desde 2025-26 | **Pendiente de tu decisión** |
+| [0004](0004-blend-weight.md) | w = 0 en 1X2 y O/U: el modelo no aporta frente al mercado | Aceptada (resultado) |
+| [0005](0005-cards-corners-no-sharp.md) | Tarjetas y córners: sin w calibrable | Aceptada |
+| [0006](0006-hyperparameters-and-ablations.md) | Hiperparámetros y variables decididos solo en validación (semivida 365, sin descanso, sin ritmo en córners) | Aceptada; desviación de la especificación |

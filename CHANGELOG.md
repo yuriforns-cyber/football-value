@@ -2,7 +2,34 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [0.2.1] — 2026-12-18 — Cierre de la Fase 1 (CERRADA)
+## [0.3.0] — 2026-12-18 — Fase 2: modelo y calibración
+
+Aceptación: informe de backtest con log-loss y Brier por mercado comparados con Pinnacle
+(pre-cierre y cierre), y w calibrado y justificado. **Veredicto: el modelo no bate a la línea
+sharp** (1X2 +0,0203 y O/U +0,0073 de log-loss en holdout); w = 0 en ambos mercados.
+Run `20261218T021812Z_045b12ff`, dataset `9fe4f011…`. 140 tests en verde.
+
+### Añadido
+- Dataset de modelado con auditoría de columnas por instante (pre-partido, post-partido, cierre) y hash.
+- Modelo de goles con Poisson y corrección Dixon-Coles, regularización bayesiana y decaimiento temporal, con gradiente analítico.
+- Modelos de tarjetas y córners con binomial negativa penalizada: efectos de equipo y rival, árbitro y sesgo local del árbitro, estado de juego esperado y offset de faltas.
+- De-vig por Shin, multiplicativo y potencia, con comparación empírica.
+- Backtest walk-forward paralelo y determinista, con barreras anti-fuga.
+- Calibración de w por mercado (anidada y final, con IC bootstrap), fiabilidad, segmentos, ablaciones y ajuste de hiperparámetros solo en validación.
+- `make backtest`, ADRs, glosario e informe versionado en `docs/phases/phase-2-backtest/`.
+- Tests: fuga por mutación, determinismo, fichero dorado, gradiente de la binomial negativa y recuperación de parámetros.
+
+### Cambiado (desviaciones de la especificación, con evidencia en ADR 0006)
+- Semivida de 180 a 365 días.
+- Descanso desactivado en el modelo de goles.
+- Ritmo desactivado en córners.
+- `requirements.txt`: se añaden matplotlib 3.11.2 y threadpoolctl 3.8.0.
+
+### Corregido
+- Sobresuscripción de hilos BLAS en el backtest paralelo (era 4 veces más lento).
+- El fichero dorado estaba vacío y el test pasaba sin comprobar nada.
+
+ — 2026-12-18 — Cierre de la Fase 1 (CERRADA)
 
 ### Añadido
 - `make backup` y `make restore`: copia verificada de la base y del crudo con restauración de prueba automática. Probado restaurando de verdad la base del proyecto.

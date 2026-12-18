@@ -6,11 +6,11 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 
 | Punto | Fase | Estado / nota |
 |---|---|---|
-| Test explícito de fuga temporal: ninguna variable usa información posterior al inicio del partido | 2 | 🔜 Test de mutación: se alteran todos los datos del partido y posteriores, y las features y predicciones no deben cambiar. |
-| Auditoría de columnas: marcar los campos post-partido y verificar que el modelo no los toca | 2 | 🔜 Registro de columnas por instante (pre-partido / post-partido / solo benchmark). |
-| Versionado del dataset: hash del conjunto de entrenamiento junto a cada modelo | 2 | 🔜 |
-| Seeds fijas y determinismo en todo lo que entrene | 2 | 🔜 |
-| Fugas detectadas en lo ya construido | 2 | 🔜 (1) La mediana de imputación por competición y temporada usa partidos futuros: tiene que calcularse solo con datos anteriores. (2) El cierre de Pinnacle no puede usarse como `p_sharp` en la mezcla del backtest (en vivo decides antes del cierre): la mezcla usa `pre_closing` y el cierre queda para CLV y benchmark. |
+| Test explícito de fuga temporal: ninguna variable usa información posterior al inicio del partido | 2 | ✅ Test de mutación: se alteran todos los datos del partido y posteriores, y las features y predicciones no deben cambiar. |
+| Auditoría de columnas: marcar los campos post-partido y verificar que el modelo no los toca | 2 | ✅ Registro de columnas por instante (pre-partido / post-partido / solo benchmark). |
+| Versionado del dataset: hash del conjunto de entrenamiento junto a cada modelo | 2 | ✅ |
+| Seeds fijas y determinismo en todo lo que entrene | 2 | ✅ Verificado: idéntico con 1 y con 4 procesos. |
+| Fugas detectadas en lo ya construido | 2 | ✅ (1) La mediana de imputación por competición y temporada usa partidos futuros: tiene que calcularse solo con datos anteriores. (2) El cierre de Pinnacle no puede usarse como `p_sharp` en la mezcla del backtest (en vivo decides antes del cierre): la mezcla usa `pre_closing` y el cierre queda para CLV y benchmark. Nota: la imputación por mediana no ha hecho falta en la Fase 2; los modelos ignoran los nulos. Si se imputa más adelante, será con datos anteriores. |
 
 ## Registro y trazabilidad (Fases 3-5)
 
@@ -46,8 +46,8 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 
 | Punto | Fase | Estado / nota |
 |---|---|---|
-| Calibración por segmentos (liga, rango de cuota, local/visitante) | 2 | 🔜 |
-| Test de regresión del modelo con ficheros dorados | 2 | 🔜 |
+| Calibración por segmentos (liga, rango de cuota, local/visitante) | 2 | ✅ |
+| Test de regresión del modelo con ficheros dorados | 2 | ✅ |
 | Intervalos de credibilidad en las probabilidades | 3 | 🔜 Se usan para el "EV con encogimiento" de la Fase 3. |
 | Champion/challenger | 5 | 🔜 Un modelo nuevo solo sustituye al actual si lo bate fuera de muestra. |
 | Detección de drift | 5 | 🔜 |
@@ -60,8 +60,8 @@ Ordenar candidatos por EV y filtrar por liga, mercado y cuota · plantillas de m
 
 | Punto | Estado / nota |
 |---|---|
-| ADRs (decisión, alternativa descartada y motivo) | 🔜 `docs/adr/` desde la Fase 2. Las decisiones de las Fases 0-1 ya constan en `docs/phases/`. |
-| Glosario de mercados y campos | 🔜 Fase 2 |
+| ADRs (decisión, alternativa descartada y motivo) | ✅ `docs/adr/` (desde la Fase 2). Las decisiones de las Fases 0-1 ya constan en `docs/phases/`. |
+| Glosario de mercados y campos | ✅ `docs/glossary.md` |
 | README de recuperación (levantar el sistema desde cero) | ✅ `docs/recovery.md` |
 
 ## Datos extra (por utilidad/coste)
@@ -70,7 +70,7 @@ Cada uno entra solo si mejora el log-loss fuera de muestra (regla anti-overfitti
 
 | Dato | Utilidad | Coste | Fase |
 |---|---|---|---|
-| Descanso y densidad de calendario | Alta | Nulo (sale de `matches`) | 2 (en la especificación). Limitación: solo hay partidos de liga, sin copas ni competiciones europeas. |
+| Descanso y densidad de calendario | ~~Alta~~ **Medida: empeora** | Nulo | ❌ Probado en la Fase 2: empeora el log-loss (solo hay partidos de liga). Revisar si se añaden copas. |
 | Importancia del partido / clasificación | Media | Nulo (se calcula con los resultados) | Candidato tras la Fase 2 |
 | Minutos de titulares ausentes | Alta | Alto (cuota de API-Football) | Tras tener clave |
 | Valor de plantilla | Media | Alto (Transfermarkt: scraping frágil y condiciones de uso restrictivas) | Baja prioridad |
