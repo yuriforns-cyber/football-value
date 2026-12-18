@@ -1,0 +1,306 @@
+"""Esquema de config.yaml. Rechaza claves desconocidas y valores fuera de rango."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from footvalue.schemas.enums import (
+    LINELESS_MARKETS,
+    MARKET_SELECTIONS,
+    DevigMethod,
+    MarketId,
+    Selection,
+)
+
+_SEASON_RE = re.compile(r"^(\d{4})-(\d{4})$")
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ProjectConfig(StrictModel):
+    name: str
+    timezone: str
+
+
+class PathsConfig(StrictModel):
+    data_dir: Path
+    raw_dir: Path
+    manual_dir: Path
+    logs_dir: Path
+    reports_dir: Path
+
+
+class DatabaseConfig(StrictModel):
+    engine: Literal["sqlite"]
+    path: Path
+    journal_mode: Literal["WAL", "DELETE"]
+    foreign_keys: bool
+
+
+class LoggingConfig(StrictModel):
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+    file: Path
+    format: str
+
+
+class LeagueConfig(StrictModel):
+    code: str = Field(min_length=1)
+    name: str
+    country: str
+    tier: int = Field(ge=1)
+    football_data_code: str
+    understat_code: str | None
+    api_football_id: int | None
+    enabled: bool
+
+    @property
+    def has_xg(self) -> bool:
+        return self.understat_code is not None
+
+
+class SeasonsConfig(StrictModel):
+    first: str
+    last: str
+
+    @field_validator("first", "last")
+    @classmethod
+    def _season_format(cls, value: str) -> str:
+        match = _SEASON_RE.match(value)
+        if not match or int(match.group(2)) != int(match.group(1)) + 1:
+            raise ValueError(f"temporada inválida '{value}': formato esperado AAAA-AAAA consecutivo")
+        return value
+
+    @model_validator(mode="after")
+    def _ordered(self) -> SeasonsConfig:
+        if self.first > self.last:
+            raise ValueError("seasons.first debe ser anterior o igual a seasons.last")
+        return self
+
+    def as_list(self) -> list[str]:
+        start, end = int(self.first[:4]), int(self.last[:4])
+        return [f"{y}-{y + 1}" for y in range(start, end + 1)]
+
+
+class BookmakerConfig(StrictModel):
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    name: str
+    football_data_prefix: str | None
+    exchange_commission: float = Field(ge=0.0, le=0.2)
+
+
+class BookmakersConfig(StrictModel):
+    operating: list[BookmakerConfig] = Field(min_length=1)
+    sharp: BookmakerConfig
+    market_aggregates: list[str]
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> BookmakersConfig:
+        ids = [b.id for b in self.operating]
+        if len(ids) != len(set(ids)):
+            raise ValueError("bookmakers.operating contiene ids duplicados")
+        if self.sharp.football_data_prefix is None:
+            raise ValueError("la casa sharp necesita football_data_prefix para el histórico")
+        return self
+
+
+class BankrollConfig(StrictModel):
+    initial: float = Field(gt=0)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+
+
+class StakingConfig(StrictModel):
+    kelly_fraction: float = Field(gt=0, le=1)
+    max_stake_pct: float = Field(gt=0, le=0.05)
+    max_daily_exposure_pct: float = Field(gt=0, le=1)
+    stake_rounding: float = Field(gt=0)
+    min_stake: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _caps_consistent(self) -> StakingConfig:
+        if self.max_stake_pct > self.max_daily_exposure_pct:
+            raise ValueError("max_stake_pct no puede superar max_daily_exposure_pct")
+        return self
+
+
+class ModelConfig(StrictModel):
+    version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
+    time_decay_half_life_days: float = Field(gt=0)
+    xg_min_matches: int = Field(ge=0)
+    dixon_coles: bool
+
+
+class MarketConfig(StrictModel):
+    id: MarketId
+    enabled: bool
+    selections: list[Selection] = Field(min_length=2)
+    lines: list[float]
+    devig_method: DevigMethod
+    ev_threshold: float = Field(ge=0, le=0.5)
+
+    @model_validator(mode="after")
+    def _coherent(self) -> MarketConfig:
+        if set(self.selections) != MARKET_SELECTIONS[self.id]:
+            raise ValueError(f"selecciones inválidas para {self.id}")
+        if self.id in LINELESS_MARKETS:
+            if self.lines:
+                raise ValueError(f"{self.id} no admite líneas")
+        else:
+            if not self.lines:
+                raise ValueError(f"{self.id} necesita al menos una línea")
+            for line in self.lines:
+                if line <= 0 or (line * 2) % 2 != 1:
+                    raise ValueError(f"línea {line} en {self.id}: solo líneas x.5 en el MVP")
+        return self
+
+
+class CardsCountingConfig(StrictModel):
+    yellow: int = Field(ge=0)
+    red: int = Field(ge=0)
+
+
+class ConfidenceConfig(StrictModel):
+    min_team_matches_green: int = Field(ge=1)
+    min_team_matches_amber: int = Field(ge=1)
+    max_sharp_deviation_green: float = Field(gt=0, lt=1)
+    max_sharp_deviation_amber: float = Field(gt=0, lt=1)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> ConfidenceConfig:
+        if self.min_team_matches_amber > self.min_team_matches_green:
+            raise ValueError("min_team_matches_amber debe ser <= min_team_matches_green")
+        if self.max_sharp_deviation_green > self.max_sharp_deviation_amber:
+            raise ValueError("max_sharp_deviation_green debe ser <= max_sharp_deviation_amber")
+        return self
+
+
+class RetryConfig(StrictModel):
+    max_attempts: int = Field(ge=1)
+    backoff_base_seconds: float = Field(gt=0)
+    backoff_max_seconds: float = Field(gt=0)
+
+
+class HttpConfig(StrictModel):
+    default_rate_limit_seconds: float = Field(gt=0)
+    timeout_seconds: float = Field(gt=0)
+    user_agent_template: str
+    contact_env: str
+    retry: RetryConfig
+
+    @field_validator("user_agent_template")
+    @classmethod
+    def _identifiable(cls, value: str) -> str:
+        if "{contact}" not in value or "{version}" not in value:
+            raise ValueError("user_agent_template debe incluir {version} y {contact}")
+        return value
+
+
+class FootballDataSource(StrictModel):
+    enabled: bool
+    base_url: str = Field(pattern=r"^https://")
+    url_template: str
+    rate_limit_seconds: float | None = Field(default=None, gt=0)
+
+
+class UnderstatSource(StrictModel):
+    enabled: bool
+    base_url: str = Field(pattern=r"^https://")
+    rate_limit_seconds: float | None = Field(default=None, gt=0)
+    cache_ttl_hours: float = Field(gt=0)
+
+
+class ApiFootballSource(StrictModel):
+    enabled: bool
+    base_url: str = Field(pattern=r"^https://")
+    api_key_env: str
+    daily_request_limit: int = Field(ge=1)
+    rate_limit_seconds: float | None = Field(default=None, gt=0)
+
+
+class ManualSource(StrictModel):
+    enabled: bool
+
+
+class SourcesConfig(StrictModel):
+    football_data: FootballDataSource
+    understat: UnderstatSource
+    api_football: ApiFootballSource
+    manual: ManualSource
+
+
+class EntityMatchingConfig(StrictModel):
+    auto_accept_score: float = Field(gt=0, le=100)
+    review_min_score: float = Field(gt=0, le=100)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> EntityMatchingConfig:
+        if self.review_min_score >= self.auto_accept_score:
+            raise ValueError("review_min_score debe ser menor que auto_accept_score")
+        return self
+
+
+class NullPolicyConfig(StrictModel):
+    strategy: Literal["median"]
+    flag_suffix: str
+    group_by: list[str]
+
+
+class BacktestConfig(StrictModel):
+    scheme: Literal["temporal"]  # validación aleatoria prohibida
+    min_train_seasons: int = Field(ge=1)
+    refit_every_days: int = Field(ge=1)
+
+
+class EvaluationConfig(StrictModel):
+    min_bets_per_market: int = Field(ge=1)
+    confidence_level: float = Field(gt=0, lt=1)
+    bootstrap_samples: int = Field(ge=100)
+
+
+class AppConfig(StrictModel):
+    project: ProjectConfig
+    paths: PathsConfig
+    database: DatabaseConfig
+    logging: LoggingConfig
+    leagues: list[LeagueConfig] = Field(min_length=1)
+    seasons: SeasonsConfig
+    bookmakers: BookmakersConfig
+    bankroll: BankrollConfig
+    staking: StakingConfig
+    model: ModelConfig
+    markets: list[MarketConfig] = Field(min_length=1)
+    cards_counting: CardsCountingConfig
+    confidence: ConfidenceConfig
+    http: HttpConfig
+    sources: SourcesConfig
+    entity_matching: EntityMatchingConfig
+    null_policy: NullPolicyConfig
+    backtest: BacktestConfig
+    evaluation: EvaluationConfig
+
+    @model_validator(mode="after")
+    def _cross_checks(self) -> AppConfig:
+        codes = [lg.code for lg in self.leagues]
+        if len(codes) != len(set(codes)):
+            raise ValueError("leagues contiene códigos duplicados")
+        market_ids = [m.id for m in self.markets]
+        if len(market_ids) != len(set(market_ids)):
+            raise ValueError("markets contiene mercados duplicados")
+        if self.backtest.min_train_seasons >= len(self.seasons.as_list()):
+            raise ValueError("backtest.min_train_seasons deja sin temporadas de validación")
+        return self
+
+    @property
+    def enabled_leagues(self) -> list[LeagueConfig]:
+        return [lg for lg in self.leagues if lg.enabled]
+
+    def market(self, market_id: MarketId) -> MarketConfig:
+        for m in self.markets:
+            if m.id == market_id:
+                return m
+        raise KeyError(f"mercado no configurado: {market_id}")
