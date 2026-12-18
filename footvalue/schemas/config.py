@@ -58,6 +58,9 @@ class LeagueConfig(StrictModel):
     understat_code: str | None
     api_football_id: int | None
     enabled: bool
+    # Semántica de la fuente (football-data notes.txt), no correcciones:
+    yellow_includes_second_yellow: bool  # Inglaterra/Escocia: False
+    fouls_metric: Literal["fouls", "free_kicks_conceded"]  # F2, B1, G1: free_kicks_conceded
 
     @property
     def has_xg(self) -> bool:
@@ -191,6 +194,7 @@ class HttpConfig(StrictModel):
     user_agent_template: str
     contact_env: str
     retry: RetryConfig
+    circuit_breaker_failures: int = Field(ge=1)
 
     @field_validator("user_agent_template")
     @classmethod
@@ -200,26 +204,55 @@ class HttpConfig(StrictModel):
         return value
 
 
+class OddsColumnsConfig(StrictModel):
+    """Prefijos de columna de football-data para una casa (notes.txt)."""
+
+    h2h: str | None  # 1X2: <h2h>H, <h2h>D, <h2h>A
+    totals: str | None  # O/U 2.5: <totals>>2.5, <totals><2.5
+
+
 class FootballDataSource(StrictModel):
     enabled: bool
     base_url: str = Field(pattern=r"^https://")
     url_template: str
     rate_limit_seconds: float | None = Field(default=None, gt=0)
+    kickoff_timezone: str
+    refresh_after_hours: float = Field(gt=0)
+    closing_suffix: str = Field(min_length=1)
+    odds_columns: dict[str, OddsColumnsConfig] = Field(min_length=1)
+
+    @field_validator("url_template")
+    @classmethod
+    def _placeholders(cls, value: str) -> str:
+        for key in ("{base_url}", "{season_code}", "{league_code}"):
+            if key not in value:
+                raise ValueError(f"url_template debe incluir {key}")
+        return value
 
 
 class UnderstatSource(StrictModel):
     enabled: bool
     base_url: str = Field(pattern=r"^https://")
+    warmup_path: str
+    league_path: str
+    match_path: str
+    request_headers: dict[str, str]
     rate_limit_seconds: float | None = Field(default=None, gt=0)
     cache_ttl_hours: float = Field(gt=0)
+    max_match_pages_per_run: int = Field(ge=0)
+    unavailable_markers: list[str]
 
 
 class ApiFootballSource(StrictModel):
     enabled: bool
     base_url: str = Field(pattern=r"^https://")
     api_key_env: str
+    api_key_header: str
     daily_request_limit: int = Field(ge=1)
     rate_limit_seconds: float | None = Field(default=None, gt=0)
+    refresh_after_hours: float = Field(gt=0)
+    lineups_days_back: int = Field(ge=0)
+    suspension_keywords: list[str]
 
 
 class ManualSource(StrictModel):
@@ -233,9 +266,17 @@ class SourcesConfig(StrictModel):
     manual: ManualSource
 
 
+class IngestConfig(StrictModel):
+    max_invalid_row_share: float = Field(ge=0, le=1)
+
+
 class EntityMatchingConfig(StrictModel):
     auto_accept_score: float = Field(gt=0, le=100)
     review_min_score: float = Field(gt=0, le=100)
+    fixture_min_votes: int = Field(ge=1)
+    fixture_min_share: float = Field(gt=0.5, le=1)
+    fixture_date_tolerance_days: int = Field(ge=0, le=3)
+    strip_tokens: list[str]
 
     @model_validator(mode="after")
     def _ordered(self) -> EntityMatchingConfig:
@@ -278,6 +319,7 @@ class AppConfig(StrictModel):
     confidence: ConfidenceConfig
     http: HttpConfig
     sources: SourcesConfig
+    ingest: IngestConfig
     entity_matching: EntityMatchingConfig
     null_policy: NullPolicyConfig
     backtest: BacktestConfig
@@ -291,6 +333,8 @@ class AppConfig(StrictModel):
         market_ids = [m.id for m in self.markets]
         if len(market_ids) != len(set(market_ids)):
             raise ValueError("markets contiene mercados duplicados")
+        if self.bookmakers.sharp.id not in self.sources.football_data.odds_columns:
+            raise ValueError("la casa sharp debe figurar en sources.football_data.odds_columns")
         if self.backtest.min_train_seasons >= len(self.seasons.as_list()):
             raise ValueError("backtest.min_train_seasons deja sin temporadas de validación")
         return self
@@ -298,6 +342,12 @@ class AppConfig(StrictModel):
     @property
     def enabled_leagues(self) -> list[LeagueConfig]:
         return [lg for lg in self.leagues if lg.enabled]
+
+    def league(self, code: str) -> LeagueConfig:
+        for lg in self.leagues:
+            if lg.code == code:
+                return lg
+        raise KeyError(f"liga no configurada: {code}")
 
     def market(self, market_id: MarketId) -> MarketConfig:
         for m in self.markets:

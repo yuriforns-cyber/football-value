@@ -29,29 +29,32 @@ logging:
 # -----------------------------------------------------------------------------
 # Ligas. Códigos de football-data.co.uk verificados contra su patrón de URL.
 # understat_code: solo top-5 (xG disponible). null = sin xG.
-# api_football_id: null hasta resolverlo en Fase 1 con el endpoint de ligas
-#   (no se rellena de memoria para no introducir IDs erróneos).
+# api_football_id: null hasta que lo rellenes. `make api-football-leagues` lista
+#   candidatos (necesita API_FOOTBALL_KEY). No se rellena de memoria.
+# yellow_includes_second_yellow / fouls_metric: semántica de football-data
+#   según su notes.txt (Inglaterra y Escocia no cuentan la primera amarilla de
+#   una doble amarilla; F2, B1 y G1 publican "free kicks conceded", no faltas).
 # -----------------------------------------------------------------------------
 leagues:
   # Top-5
-  - {code: E0,  name: Premier League,       country: Inglaterra, tier: 1, football_data_code: E0,  understat_code: EPL,        api_football_id: null, enabled: true}
-  - {code: SP1, name: LaLiga,               country: España,     tier: 1, football_data_code: SP1, understat_code: La_liga,    api_football_id: null, enabled: true}
-  - {code: I1,  name: Serie A,              country: Italia,     tier: 1, football_data_code: I1,  understat_code: Serie_A,    api_football_id: null, enabled: true}
-  - {code: D1,  name: Bundesliga,           country: Alemania,   tier: 1, football_data_code: D1,  understat_code: Bundesliga, api_football_id: null, enabled: true}
-  - {code: F1,  name: Ligue 1,              country: Francia,    tier: 1, football_data_code: F1,  understat_code: Ligue_1,    api_football_id: null, enabled: true}
+  - {code: E0,  name: Premier League,       country: Inglaterra, tier: 1, football_data_code: E0,  understat_code: EPL,        api_football_id: null, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
+  - {code: SP1, name: LaLiga,               country: España,     tier: 1, football_data_code: SP1, understat_code: La_liga,    api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: I1,  name: Serie A,              country: Italia,     tier: 1, football_data_code: I1,  understat_code: Serie_A,    api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: D1,  name: Bundesliga,           country: Alemania,   tier: 1, football_data_code: D1,  understat_code: Bundesliga, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: F1,  name: Ligue 1,              country: Francia,    tier: 1, football_data_code: F1,  understat_code: Ligue_1,    api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
   # Segundas divisiones de las top-5
-  - {code: E1,  name: Championship,         country: Inglaterra, tier: 2, football_data_code: E1,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: SP2, name: LaLiga Hypermotion,   country: España,     tier: 2, football_data_code: SP2, understat_code: null, api_football_id: null, enabled: true}
-  - {code: I2,  name: Serie B,              country: Italia,     tier: 2, football_data_code: I2,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: D2,  name: 2. Bundesliga,        country: Alemania,   tier: 2, football_data_code: D2,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: F2,  name: Ligue 2,              country: Francia,    tier: 2, football_data_code: F2,  understat_code: null, api_football_id: null, enabled: true}
+  - {code: E1,  name: Championship,         country: Inglaterra, tier: 2, football_data_code: E1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
+  - {code: SP2, name: LaLiga Hypermotion,   country: España,     tier: 2, football_data_code: SP2, understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: I2,  name: Serie B,              country: Italia,     tier: 2, football_data_code: I2,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: D2,  name: 2. Bundesliga,        country: Alemania,   tier: 2, football_data_code: D2,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: F2,  name: Ligue 2,              country: Francia,    tier: 2, football_data_code: F2,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
   # Otras europeas (SUPUESTO: selección pendiente de confirmar)
-  - {code: N1,  name: Eredivisie,           country: Países Bajos, tier: 1, football_data_code: N1,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: P1,  name: Primeira Liga,        country: Portugal,   tier: 1, football_data_code: P1,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: B1,  name: Jupiler Pro League,   country: Bélgica,    tier: 1, football_data_code: B1,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: T1,  name: Süper Lig,            country: Turquía,    tier: 1, football_data_code: T1,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: G1,  name: Super League,         country: Grecia,     tier: 1, football_data_code: G1,  understat_code: null, api_football_id: null, enabled: true}
-  - {code: SC0, name: Scottish Premiership, country: Escocia,    tier: 1, football_data_code: SC0, understat_code: null, api_football_id: null, enabled: true}
+  - {code: N1,  name: Eredivisie,           country: Países Bajos, tier: 1, football_data_code: N1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: P1,  name: Primeira Liga,        country: Portugal,   tier: 1, football_data_code: P1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: B1,  name: Jupiler Pro League,   country: Bélgica,    tier: 1, football_data_code: B1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
+  - {code: T1,  name: Süper Lig,            country: Turquía,    tier: 1, football_data_code: T1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: G1,  name: Super League,         country: Grecia,     tier: 1, football_data_code: G1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
+  - {code: SC0, name: Scottish Premiership, country: Escocia,    tier: 1, football_data_code: SC0, understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
 
 # 10 temporadas completas + la temporada en curso.
 seasons:
@@ -150,30 +153,66 @@ http:
     max_attempts: 5
     backoff_base_seconds: 2.0
     backoff_max_seconds: 300.0
+  # Fallos consecutivos de trabajos de una fuente que la dan por caída en la
+  # ejecución en curso (se sigue con el fallback manual).
+  circuit_breaker_failures: 3
 
 sources:
   football_data:
     enabled: true
-    base_url: https://www.football-data.co.uk/mmz4281
+    base_url: https://football-data.co.uk/mmz4281   # www.* redirige aquí (302)
     url_template: "{base_url}/{season_code}/{league_code}.csv"
     rate_limit_seconds: null        # null = usa http.default_rate_limit_seconds
+    kickoff_timezone: Europe/London # verificado: LaLiga 21:00 CET aparece como 20:00
+    refresh_after_hours: 24         # temporada en curso: se vuelve a descargar
+    closing_suffix: C               # cierre = prefijo + C (PSCH, PC>2.5, ...)
+    # Casas a ingerir (prefijos de notes.txt). Pinnacle desaparece a mitad de
+    # 2025-26; Betfair Exchange (BFE) existe desde 2024-25. Betbrain (BbMx/BbAv)
+    # sustituye a Max/Avg hasta 2018-19.
+    odds_columns:
+      pinnacle:         {h2h: PS,   totals: P}
+      betfair_exchange: {h2h: BFE,  totals: BFE}
+      market_max:       {h2h: Max,  totals: Max}
+      market_avg:       {h2h: Avg,  totals: Avg}
+      betbrain_max:     {h2h: BbMx, totals: BbMx}
+      betbrain_avg:     {h2h: BbAv, totals: BbAv}
   understat:
     enabled: true
     base_url: https://understat.com
+    warmup_path: /                  # obtiene la cookie de sesión
+    league_path: "/getLeagueData/{league}/{season}"   # season = año de inicio
+    match_path: "/getMatchData/{match_id}"
+    request_headers: {X-Requested-With: XMLHttpRequest}
     rate_limit_seconds: null
-    cache_ttl_hours: 24
+    cache_ttl_hours: 24             # temporada en curso: refresco de la liga
+    max_match_pages_per_run: 500    # disparos: ~20.000 páginas en total, por tandas
+    unavailable_markers: ["We will come back soon"]
   api_football:
     enabled: true
     base_url: https://v3.football.api-sports.io
     api_key_env: API_FOOTBALL_KEY
+    api_key_header: x-apisports-key
     daily_request_limit: 100        # SUPUESTO: plan gratuito, verificar el tuyo
     rate_limit_seconds: null
+    refresh_after_hours: 24
+    lineups_days_back: 14           # alineaciones solo de partidos recientes
+    suspension_keywords: [Suspended, Red Card, Yellow Cards]   # SUPUESTO
   manual:
     enabled: true
+
+ingest:
+  max_invalid_row_share: 0.05       # > 5 % de filas inválidas = fichero rechazado
 
 entity_matching:
   auto_accept_score: 92             # >= se asigna automáticamente
   review_min_score: 75              # [review_min, auto) va a cola de revisión
+  # Emparejamiento por calendario: mismo partido (fecha ± tolerancia y rival ya
+  # resuelto) en la fuente secundaria y en football-data.
+  fixture_min_votes: 3
+  fixture_min_share: 0.9
+  fixture_date_tolerance_days: 1
+  # Tokens genéricos que se ignoran al normalizar nombres para el fuzzy.
+  strip_tokens: [fc, cf, afc, sc, ac, as, ss, ssc, sv, fk, sk, cd, ud, club, calcio]
 
 null_policy:
   strategy: median
