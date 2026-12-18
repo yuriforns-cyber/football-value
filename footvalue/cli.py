@@ -26,10 +26,13 @@ def _csv_list(value: str | None) -> list[str] | None:
 
 
 def _open(args: argparse.Namespace):
+    from footvalue.ops.runs import register_run
+
     config = load_config(args.config)
-    setup_logging(config)
+    args.run_id = setup_logging(config)
     conn = connect(config.database)
     migrate(conn)
+    register_run(conn, config, args.run_id, args.command)
     return config, conn
 
 
@@ -206,6 +209,149 @@ def _cmd_backtest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_calibrate_value(args: argparse.Namespace) -> int:
+    from footvalue.valuation.calibration import build_calibration, save_calibration
+
+    config, conn = _open(args)
+    try:
+        cal = build_calibration(conn, config)
+    finally:
+        conn.close()
+    cal["run_id"] = args.run_id
+    path = save_calibration(cal, config.paths.models_dir)
+    for market, m in cal["markets"].items():
+        thr = m["calibrated_threshold"]
+        print(f"{market}: EV_cierre = {m['intercept']:+.4f} + {m['slope']:.3f}·EV_pre "
+              f"(n={m['n']}; {len(m['buckets'])} tramos de cuota); umbral calibrado "
+              f"{'—' if thr is None else f'{thr:.1%}'}")
+    print(f"Guardado en {path}")
+    return 0
+
+
+def _resolve_team(conn, name: str | None):
+    if not name:
+        return None
+    row = conn.execute("SELECT team_id FROM teams WHERE lower(canonical_name) = lower(?)",
+                       (name,)).fetchone()
+    if row is None:
+        log.warning("Equipo '%s' no encontrado: la exposición por equipo no se aplicará", name)
+        return None
+    return row["team_id"]
+
+
+def _cmd_quote(args: argparse.Namespace) -> int:
+    """Valoración de una candidata. DRY-RUN: no escribe nada en la base."""
+    import json
+
+    from footvalue.calibration.devig import devig
+    from footvalue.ingest.clock import utc_now
+    from footvalue.schemas.enums import MARKET_SELECTIONS, MarketId
+    from footvalue.valuation.calibration import load_calibration
+    from footvalue.valuation.engine import Candidate, assess
+
+    config, conn = _open(args)
+    try:
+        market = MarketId(args.market)
+        p_sharp = p_model = None
+        if args.p is not None:
+            p_final = args.p
+            note = "p indicada a mano"
+        else:
+            if not args.sharp_odds:
+                print("Indica --sharp-odds (todas las selecciones del mercado) o --p.", file=sys.stderr)
+                return 2
+            odds = [float(x) for x in args.sharp_odds.split(",")]
+            sels = list(("home", "draw", "away") if market == MarketId.MATCH_ODDS_1X2
+                        else ("over", "under"))
+            if len(odds) != len(sels):
+                print(f"--sharp-odds necesita {len(sels)} cuotas en orden {sels}", file=sys.stderr)
+                return 2
+            probs = devig(odds, config.market(market).devig_method.value)
+            p_sharp = float(probs[sels.index(args.selection)])
+            weights_path = config.paths.models_dir / "blend_weights.json"
+            w = 0.0
+            if weights_path.exists():
+                w = (json.loads(weights_path.read_text())["weights"].get(market.value) or {}).get("w") or 0.0
+            if w > 0:
+                print("w > 0 requiere el modelo de producción (Fase 4).", file=sys.stderr)
+                return 2
+            p_final = p_sharp
+            note = f"p_final = p_sharp (w = {w:g} según el backtest de la Fase 2)"
+        cand = Candidate(market=market.value, selection=args.selection, odds=args.odds,
+                         bookmaker=args.bookmaker, p_final=p_final, league=args.league,
+                         home_team_id=_resolve_team(conn, args.home),
+                         away_team_id=_resolve_team(conn, args.away),
+                         match_key=f"{args.league}|{args.home}|{args.away}" if args.home else None,
+                         line=args.line, p_model=p_model, p_sharp=p_sharp)
+        result = assess(cand, config, conn, utc_now(), calibration=load_calibration(config.paths.models_dir),
+                        record=False, run_id=args.run_id)
+    finally:
+        conn.close()
+    print("\n".join(result.summary_lines()))
+    print(f"  ({note}; dry-run: no se ha escrito nada)")
+    return 0
+
+
+def _cmd_kill(args: argparse.Namespace) -> int:
+    from footvalue.ingest.clock import utc_now
+    from footvalue.valuation.risk import set_kill
+
+    config, conn = _open(args)
+    try:
+        set_kill(conn, args.command == "kill", args.reason, utc_now(), args.run_id)
+    finally:
+        conn.close()
+    print("Kill switch " + ("ACTIVADO: no se propondrá ningún stake." if args.command == "kill"
+                            else "desactivado."))
+    return 0
+
+
+def _cmd_account(args: argparse.Namespace) -> int:
+    from datetime import datetime
+
+    from footvalue.ingest.clock import utc_now
+    from footvalue.valuation.risk import set_account
+
+    config, conn = _open(args)
+    try:
+        now = utc_now()
+        valid = datetime.fromisoformat(args.since) if args.since else now
+        if valid.tzinfo is None:
+            from zoneinfo import ZoneInfo
+            valid = valid.replace(tzinfo=ZoneInfo(config.risk.timezone))
+        set_account(conn, args.bookmaker, args.status, args.max_stake, valid, args.note, now)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    print(f"Cuenta {args.bookmaker}: {args.status}" +
+          (f", stake máximo {args.max_stake:.2f} €" if args.max_stake else ""))
+    return 0
+
+
+def _cmd_risk_status(args: argparse.Namespace) -> int:
+    from footvalue.ingest.clock import utc_now
+    from footvalue.valuation.ledger import ledger_state
+    from footvalue.valuation.risk import account_state, evaluate_blocks
+
+    config, conn = _open(args)
+    try:
+        now = utc_now()
+        led = ledger_state(conn, config, now)
+        print(f"Bankroll {format_amount(led.bankroll)} € (máximo {format_amount(led.peak_bankroll)} €) · "
+              f"P&L hoy {led.pnl_today:+.2f} € · semana {led.pnl_week:+.2f} € · "
+              f"apostado hoy {led.staked_today:.2f} € · liquidadas {led.n_settled}")
+        for b in config.bookmakers.operating:
+            acc = account_state(conn, b.id, now)
+            print(f"Cuenta {b.name}: {acc.status}" + (f" (máx. {acc.max_stake:.2f} €)" if acc.max_stake else ""))
+            blocks = evaluate_blocks(conn, config, led, now, acc, record=False)
+            print("Bloqueos: " + ("ninguno" if not blocks else "; ".join(x.reason for x in blocks)))
+    finally:
+        conn.close()
+    return 0
+
+
 def _cmd_api_leagues(args: argparse.Namespace) -> int:
     from footvalue.ingest.api_leagues import suggest_league_ids
     from footvalue.ingest.fetch import DailyBudget
@@ -274,6 +420,35 @@ def build_parser() -> argparse.ArgumentParser:
     bt.add_argument("--leagues", help="subconjunto de ligas, p. ej. E0,SP1")
     bt.add_argument("--no-ablations", action="store_true", help="omite las ablaciones")
     bt.set_defaults(func=_cmd_backtest)
+
+    sub.add_parser("calibrate-value", help="calibra encogimiento del EV y umbrales").set_defaults(
+        func=_cmd_calibrate_value)
+    q = sub.add_parser("quote", help="valora una apuesta candidata (dry-run, no escribe)")
+    q.add_argument("--market", required=True)
+    q.add_argument("--selection", required=True)
+    q.add_argument("--odds", type=float, required=True, help="cuota de tu casa")
+    q.add_argument("--bookmaker", default="winamax")
+    q.add_argument("--line", type=float, default=None)
+    q.add_argument("--league", required=True)
+    q.add_argument("--home", default=None)
+    q.add_argument("--away", default=None)
+    q.add_argument("--sharp-odds", default=None,
+                   help="cuotas de referencia de TODAS las selecciones (p. ej. 2.10,3.40,3.60)")
+    q.add_argument("--p", type=float, default=None, help="probabilidad final indicada a mano")
+    q.set_defaults(func=_cmd_quote)
+    for name, helptext in (("kill", "activa el kill switch"), ("unkill", "desactiva el kill switch")):
+        k = sub.add_parser(name, help=helptext)
+        k.add_argument("--reason", required=True)
+        k.set_defaults(func=_cmd_kill)
+    ac = sub.add_parser("account", help="registra el estado de una cuenta (normal/limited/closed)")
+    ac.add_argument("--bookmaker", required=True)
+    ac.add_argument("--status", required=True, choices=["normal", "limited", "closed"])
+    ac.add_argument("--max-stake", type=float, default=None)
+    ac.add_argument("--since", default=None, help="fecha ISO desde la que aplica (por defecto, ahora)")
+    ac.add_argument("--note", default=None)
+    ac.set_defaults(func=_cmd_account)
+    sub.add_parser("risk-status", help="bankroll, cuentas y bloqueos activos").set_defaults(
+        func=_cmd_risk_status)
 
     sub.add_parser("health", help="comprueba la salud del pipeline").set_defaults(func=_cmd_health)
     sub.add_parser("backup", help="copia verificada de la base y del crudo").set_defaults(func=_cmd_backup)

@@ -6,7 +6,8 @@ PIP    := $(VENV)/bin/pip
 
 .DEFAULT_GOAL := help
 .PHONY: help setup check-python venv install env check-config init-db test clean \
-        ingest ingest-reparse coverage review api-football-leagues health backup restore backtest
+        ingest ingest-reparse coverage review api-football-leagues health backup restore backtest \
+        calibrate-value quote kill unkill account risk-status
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -60,6 +61,24 @@ restore: ## Restaura la última copia (o FILE=data/backups/footvalue_....json); 
 
 backtest: ## Backtest temporal, w por mercado e informe en reports/backtest/ (ARGS="--leagues E0")
 	$(PY) -m footvalue backtest $(ARGS)
+
+calibrate-value: ## Calibra el encogimiento del EV y los umbrales por mercado
+	$(PY) -m footvalue calibrate-value
+
+quote: ## Valora una candidata, dry-run (ARGS="--market match_odds_1x2 --selection home --odds 2.2 --league E0 --sharp-odds 2.1,3.4,3.6")
+	$(PY) -m footvalue quote $(ARGS)
+
+kill: ## KILL SWITCH: bloquea toda propuesta de stake (REASON="motivo")
+	$(PY) -m footvalue kill --reason "$(REASON)"
+
+unkill: ## Desactiva el kill switch (REASON="motivo")
+	$(PY) -m footvalue unkill --reason "$(REASON)"
+
+account: ## Estado de una cuenta (ARGS="--bookmaker winamax --status limited --max-stake 15")
+	$(PY) -m footvalue account $(ARGS)
+
+risk-status: ## Bankroll, cuentas y bloqueos activos
+	$(PY) -m footvalue risk-status
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest
