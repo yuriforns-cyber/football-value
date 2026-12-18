@@ -270,7 +270,7 @@ sources:
     max_match_pages_per_run: 500    # disparos: ~20.000 páginas en total, por tandas
     unavailable_markers: ["We will come back soon"]
   api_football:
-    enabled: true
+    enabled: false                  # 2026-12-18: cuenta bloqueada por el proveedor. Código listo para reactivar
     base_url: https://v3.football.api-sports.io
     api_key_env: API_FOOTBALL_KEY
     api_key_header: x-apisports-key
@@ -335,5 +335,14 @@ backtest:
 
 evaluation:
   min_bets_per_market: 500
+  # Cierre sharp para el CLV, por orden de preferencia (ADR 0003: Pinnacle ya no existe
+  # en la temporada en curso; el cierre de Betfair Exchange equivale al suyo).
+  sharp_close_priority: [betfair_exchange, pinnacle, market_avg]
+  drift_z: 2.5                      # aviso si la media de la temporada se aleja > z desviaciones
   confidence_level: 0.95
   bootstrap_samples: 2000
+
+# Tarea diaria (`make daily`): ingesta -> liquidación -> informe -> salud, con reintentos.
+ops:
+  daily_retries: 2
+  daily_retry_wait_seconds: 300

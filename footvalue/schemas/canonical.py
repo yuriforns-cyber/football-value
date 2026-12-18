@@ -291,6 +291,7 @@ class BetResult(CanonicalRow):
     decision_id: int
     outcome: BetOutcome
     settled_at: AwareDatetime
+    settlement_source: str = Field(default="manual", pattern=r"^(auto|manual)$")
 
 
 # --------------------------------------------------------------- ingesta

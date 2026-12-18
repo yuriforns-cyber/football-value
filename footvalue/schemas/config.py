@@ -396,8 +396,15 @@ class BacktestConfig(StrictModel):
 
 class EvaluationConfig(StrictModel):
     min_bets_per_market: int = Field(ge=1)
+    sharp_close_priority: list[str] = Field(min_length=1)
+    drift_z: float = Field(gt=0)
     confidence_level: float = Field(gt=0, lt=1)
     bootstrap_samples: int = Field(ge=100)
+
+
+class OpsConfig(StrictModel):
+    daily_retries: int = Field(ge=0)
+    daily_retry_wait_seconds: float = Field(ge=0)
 
 
 class AppConfig(StrictModel):
@@ -426,6 +433,7 @@ class AppConfig(StrictModel):
     null_policy: NullPolicyConfig
     backtest: BacktestConfig
     evaluation: EvaluationConfig
+    ops: OpsConfig
 
     @model_validator(mode="after")
     def _cross_checks(self) -> AppConfig:
