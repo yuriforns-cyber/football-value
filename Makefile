@@ -6,7 +6,7 @@ PIP    := $(VENV)/bin/pip
 
 .DEFAULT_GOAL := help
 .PHONY: help setup check-python venv install env check-config init-db test clean \
-        ingest ingest-reparse coverage review api-football-leagues
+        ingest ingest-reparse coverage review api-football-leagues health backup restore
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -48,6 +48,15 @@ review: ## Cola de revisión de entidades (ARGS="confirm <id> <id_interno>" | "n
 
 api-football-leagues: ## Sugiere api_football_id para config.yaml (necesita API_FOOTBALL_KEY)
 	$(PY) -m footvalue api-football-leagues
+
+health: ## Salud del pipeline (fuentes sin datos, errores); sale con 1 si hay problemas graves
+	$(PY) -m footvalue health
+
+backup: ## Copia verificada de la base y del crudo, con restauración de prueba
+	$(PY) -m footvalue backup
+
+restore: ## Restaura la última copia (o FILE=data/backups/footvalue_....json); aparta la base actual
+	$(PY) -m footvalue restore $(if $(FILE),--file $(FILE),)
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest

@@ -20,3 +20,7 @@ logs/*
 !logs/.gitkeep
 reports/*
 !reports/.gitkeep
+
+# Copias y bases apartadas por restore
+data/backups/
+data/*.pre-restore-*

@@ -14,6 +14,7 @@ paths:
   manual_dir: data/manual
   logs_dir: logs
   reports_dir: reports
+  backups_dir: data/backups
 
 database:
   engine: sqlite            # migrable a postgres (ver README)
@@ -199,6 +200,16 @@ sources:
     suspension_keywords: [Suspended, Red Card, Yellow Cards]   # SUPUESTO
   manual:
     enabled: true
+
+backup:
+  keep_last: 7                      # copias que se conservan (las más antiguas se borran)
+  include_raw: true                 # empaqueta también data/raw (no todo es re-descargable)
+
+health:
+  # Aviso fuerte si una fuente no aporta contenido nuevo en N días (solo en temporada).
+  source_max_days_without_new_data: {football_data: 8, understat: 8, api_football: 3}
+  league_max_days_without_match: 24 # parones de selecciones e invierno incluidos
+  in_season_months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5]
 
 ingest:
   max_invalid_row_share: 0.05       # > 5 % de filas inválidas = fichero rechazado

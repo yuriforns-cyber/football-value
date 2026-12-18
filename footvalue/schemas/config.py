@@ -34,6 +34,7 @@ class PathsConfig(StrictModel):
     manual_dir: Path
     logs_dir: Path
     reports_dir: Path
+    backups_dir: Path
 
 
 class DatabaseConfig(StrictModel):
@@ -266,6 +267,24 @@ class SourcesConfig(StrictModel):
     manual: ManualSource
 
 
+class BackupConfig(StrictModel):
+    keep_last: int = Field(ge=1)
+    include_raw: bool
+
+
+class HealthConfig(StrictModel):
+    source_max_days_without_new_data: dict[str, int]
+    league_max_days_without_match: int = Field(ge=1)
+    in_season_months: list[int]
+
+    @field_validator("in_season_months")
+    @classmethod
+    def _months(cls, value: list[int]) -> list[int]:
+        if not value or any(m < 1 or m > 12 for m in value):
+            raise ValueError("in_season_months: meses entre 1 y 12")
+        return value
+
+
 class IngestConfig(StrictModel):
     max_invalid_row_share: float = Field(ge=0, le=1)
 
@@ -320,6 +339,8 @@ class AppConfig(StrictModel):
     http: HttpConfig
     sources: SourcesConfig
     ingest: IngestConfig
+    backup: BackupConfig
+    health: HealthConfig
     entity_matching: EntityMatchingConfig
     null_policy: NullPolicyConfig
     backtest: BacktestConfig

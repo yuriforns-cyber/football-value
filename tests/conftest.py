@@ -153,3 +153,7 @@ def counts(conn) -> dict[str, int]:
 
 
 __all__ = ["FakeClient", "FetchError"]
+
+
+def _client_for_tests() -> FakeClient:
+    return FakeClient(default_routes(), default_prefix_routes())

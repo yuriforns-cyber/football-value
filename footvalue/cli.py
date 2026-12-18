@@ -77,6 +77,9 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
         report = _pipeline(config, conn).run(_csv_list(args.sources), _csv_list(args.leagues),
                                              _csv_list(args.seasons))
         write_coverage(conn, config.paths.reports_dir)
+        from footvalue.ops.health import check_health
+
+        check_health(config, conn)
     except KeyboardInterrupt:
         log.warning("Ingesta interrumpida: se reanudará donde se quedó en la próxima ejecución")
         return 130
@@ -145,6 +148,51 @@ def _cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_health(args: argparse.Namespace) -> int:
+    from footvalue.ops.health import check_health
+
+    config, conn = _open(args)
+    try:
+        return 0 if check_health(config, conn).ok else 1
+    finally:
+        conn.close()
+
+
+def _cmd_backup(args: argparse.Namespace) -> int:
+    from footvalue.ops.backup import BackupError, backup
+
+    config = load_config(args.config)
+    setup_logging(config)
+    try:
+        result = backup(db_path(config.database), config.paths.backups_dir,
+                        raw_dir=config.paths.raw_dir if config.backup.include_raw else None,
+                        keep_last=config.backup.keep_last)
+    except BackupError as exc:
+        log.error("Copia fallida: %s", exc)
+        return 1
+    print(f"Copia verificada: {result.db_file}")
+    return 0
+
+
+def _cmd_restore(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from footvalue.ops.backup import BackupError, latest_manifest, restore
+
+    config = load_config(args.config)
+    setup_logging(config)
+    try:
+        manifest = Path(args.file) if args.file else latest_manifest(config.paths.backups_dir)
+        if manifest.suffix == ".sqlite":
+            manifest = manifest.with_suffix(".json")
+        aside = restore(manifest, db_path(config.database), raw_dir=config.paths.raw_dir)
+    except BackupError as exc:
+        log.error("Restauración fallida: %s", exc)
+        return 1
+    print(f"Restaurado desde {manifest.name}." + (f" Base anterior apartada en {aside}." if aside else ""))
+    return 0
+
+
 def _cmd_api_leagues(args: argparse.Namespace) -> int:
     from footvalue.ingest.api_leagues import suggest_league_ids
     from footvalue.ingest.fetch import DailyBudget
@@ -208,6 +256,12 @@ def build_parser() -> argparse.ArgumentParser:
     rv.add_argument("internal_id", nargs="?", type=int)
     rv.add_argument("--country", default=None, help="país del equipo nuevo (acción new)")
     rv.set_defaults(func=_cmd_review)
+
+    sub.add_parser("health", help="comprueba la salud del pipeline").set_defaults(func=_cmd_health)
+    sub.add_parser("backup", help="copia verificada de la base y del crudo").set_defaults(func=_cmd_backup)
+    rs = sub.add_parser("restore", help="restaura una copia (por defecto la última)")
+    rs.add_argument("--file", default=None, help="manifiesto .json o copia .sqlite")
+    rs.set_defaults(func=_cmd_restore)
 
     sub.add_parser("api-football-leagues", help="sugiere api_football_id para config.yaml"
                    ).set_defaults(func=_cmd_api_leagues)
