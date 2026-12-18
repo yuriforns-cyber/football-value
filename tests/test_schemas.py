@@ -59,6 +59,7 @@ def test_decision_reject_requires_reason():
 def test_entity_map_auto_requires_internal_id():
     with pytest.raises(ValidationError):
         EntityMapEntry(source="football_data", entity_type="team", external_name="Man United",
-                       status="auto", created_at=NOW)
+                       external_key="name:Inglaterra|Man United", status="auto", created_at=NOW)
     assert EntityMapEntry(source="football_data", entity_type="team", external_name="Man United",
-                          status="pending_review", created_at=NOW)
+                          external_key="name:Inglaterra|Man United", status="pending_review",
+                          created_at=NOW)

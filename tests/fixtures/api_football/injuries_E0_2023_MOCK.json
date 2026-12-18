@@ -1,0 +1,72 @@
+{
+ "_mock": "MOCK: datos sintéticos, NO reales (no hay clave de API-Football en desarrollo). Estructura según la documentación pública de API-Football v3 (injuries?league=39&season=2023). Partidos copiados del fixture real de football-data E0 2023-24; ids, árbitros y jugadores inventados.",
+ "get": "injuries?league=39&season=2023",
+ "errors": [],
+ "results": 3,
+ "paging": {
+  "current": 1,
+  "total": 1
+ },
+ "response": [
+  {
+   "player": {
+    "id": 7001,
+    "name": "Lesionado Mock",
+    "type": "Missing Fixture",
+    "reason": "Knee Injury"
+   },
+   "team": {
+    "id": 43,
+    "name": "Manchester United"
+   },
+   "fixture": {
+    "id": 1035009,
+    "date": "2023-08-14T20:00:00+00:00"
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   }
+  },
+  {
+   "player": {
+    "id": 7002,
+    "name": "Sancionado Mock",
+    "type": "Missing Fixture",
+    "reason": "Red Card"
+   },
+   "team": {
+    "id": 49,
+    "name": "Wolves"
+   },
+   "fixture": {
+    "id": 1035009,
+    "date": "2023-08-14T20:00:00+00:00"
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   }
+  },
+  {
+   "player": {
+    "id": 7003,
+    "name": "Equipo Desconocido Mock",
+    "type": "Questionable",
+    "reason": "Illness"
+   },
+   "team": {
+    "id": 99999,
+    "name": "Equipo Fantasma"
+   },
+   "fixture": {
+    "id": 1035009,
+    "date": "2023-08-14T20:00:00+00:00"
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   }
+  }
+ ]
+}

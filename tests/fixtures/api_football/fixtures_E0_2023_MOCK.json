@@ -1,0 +1,906 @@
+{
+ "_mock": "MOCK: datos sintéticos, NO reales (no hay clave de API-Football en desarrollo). Estructura según la documentación pública de API-Football v3 (fixtures?league=39&season=2023). Partidos copiados del fixture real de football-data E0 2023-24; ids, árbitros y jugadores inventados.",
+ "get": "fixtures?league=39&season=2023",
+ "errors": [],
+ "results": 31,
+ "paging": {
+  "current": 1,
+  "total": 1
+ },
+ "response": [
+  {
+   "fixture": {
+    "id": 1035000,
+    "referee": "Pawson C., England",
+    "timezone": "UTC",
+    "date": "2023-08-11T20:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 35,
+     "name": "Burnley"
+    },
+    "away": {
+     "id": 42,
+     "name": "Manchester City"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 3
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035001,
+    "referee": "Oliver M., England",
+    "timezone": "UTC",
+    "date": "2023-08-12T12:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 30,
+     "name": "Arsenal"
+    },
+    "away": {
+     "id": 45,
+     "name": "Nottingham Forest"
+    }
+   },
+   "goals": {
+    "home": 2,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035002,
+    "referee": "Bankes P., England",
+    "timezone": "UTC",
+    "date": "2023-08-12T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 32,
+     "name": "Bournemouth"
+    },
+    "away": {
+     "id": 48,
+     "name": "West Ham"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035003,
+    "referee": "Coote D., England",
+    "timezone": "UTC",
+    "date": "2023-08-12T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 34,
+     "name": "Brighton"
+    },
+    "away": {
+     "id": 41,
+     "name": "Luton"
+    }
+   },
+   "goals": {
+    "home": 4,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035004,
+    "referee": "Attwell S., England",
+    "timezone": "UTC",
+    "date": "2023-08-12T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 38,
+     "name": "Everton"
+    },
+    "away": {
+     "id": 39,
+     "name": "Fulham"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035005,
+    "referee": "Brooks J., England",
+    "timezone": "UTC",
+    "date": "2023-08-12T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 46,
+     "name": "Sheffield Utd"
+    },
+    "away": {
+     "id": 37,
+     "name": "Crystal Palace"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035006,
+    "referee": "Madley A., England",
+    "timezone": "UTC",
+    "date": "2023-08-12T17:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 44,
+     "name": "Newcastle"
+    },
+    "away": {
+     "id": 31,
+     "name": "Aston Villa"
+    }
+   },
+   "goals": {
+    "home": 5,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035007,
+    "referee": "Jones R., England",
+    "timezone": "UTC",
+    "date": "2023-08-13T14:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 33,
+     "name": "Brentford"
+    },
+    "away": {
+     "id": 47,
+     "name": "Tottenham"
+    }
+   },
+   "goals": {
+    "home": 2,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035008,
+    "referee": "Taylor A., England",
+    "timezone": "UTC",
+    "date": "2023-08-13T16:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 36,
+     "name": "Chelsea"
+    },
+    "away": {
+     "id": 40,
+     "name": "Liverpool"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035009,
+    "referee": "Hooper S., England",
+    "timezone": "UTC",
+    "date": "2023-08-14T20:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 43,
+     "name": "Manchester United"
+    },
+    "away": {
+     "id": 49,
+     "name": "Wolves"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 0
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035010,
+    "referee": "Bankes P., England",
+    "timezone": "UTC",
+    "date": "2023-08-18T19:45:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 45,
+     "name": "Nottingham Forest"
+    },
+    "away": {
+     "id": 46,
+     "name": "Sheffield Utd"
+    }
+   },
+   "goals": {
+    "home": 2,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035011,
+    "referee": "Bond D., England",
+    "timezone": "UTC",
+    "date": "2023-08-19T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 39,
+     "name": "Fulham"
+    },
+    "away": {
+     "id": 33,
+     "name": "Brentford"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 3
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035012,
+    "referee": "Bramall T., England",
+    "timezone": "UTC",
+    "date": "2023-08-19T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 40,
+     "name": "Liverpool"
+    },
+    "away": {
+     "id": 32,
+     "name": "Bournemouth"
+    }
+   },
+   "goals": {
+    "home": 3,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035013,
+    "referee": "Madley A., England",
+    "timezone": "UTC",
+    "date": "2023-08-19T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 49,
+     "name": "Wolves"
+    },
+    "away": {
+     "id": 34,
+     "name": "Brighton"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 4
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035014,
+    "referee": "Oliver M., England",
+    "timezone": "UTC",
+    "date": "2023-08-19T17:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 47,
+     "name": "Tottenham"
+    },
+    "away": {
+     "id": 43,
+     "name": "Manchester United"
+    }
+   },
+   "goals": {
+    "home": 2,
+    "away": 0
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035015,
+    "referee": "Jones R., England",
+    "timezone": "UTC",
+    "date": "2023-08-19T20:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 42,
+     "name": "Manchester City"
+    },
+    "away": {
+     "id": 44,
+     "name": "Newcastle"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 0
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035016,
+    "referee": "Taylor A., England",
+    "timezone": "UTC",
+    "date": "2023-08-20T14:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 31,
+     "name": "Aston Villa"
+    },
+    "away": {
+     "id": 38,
+     "name": "Everton"
+    }
+   },
+   "goals": {
+    "home": 4,
+    "away": 0
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035017,
+    "referee": "Brooks J., England",
+    "timezone": "UTC",
+    "date": "2023-08-20T16:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 48,
+     "name": "West Ham"
+    },
+    "away": {
+     "id": 36,
+     "name": "Chelsea"
+    }
+   },
+   "goals": {
+    "home": 3,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035018,
+    "referee": "Coote D., England",
+    "timezone": "UTC",
+    "date": "2023-08-21T20:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 37,
+     "name": "Crystal Palace"
+    },
+    "away": {
+     "id": 30,
+     "name": "Arsenal"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035019,
+    "referee": "Jones R., England",
+    "timezone": "UTC",
+    "date": "2023-08-25T20:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 36,
+     "name": "Chelsea"
+    },
+    "away": {
+     "id": 41,
+     "name": "Luton"
+    }
+   },
+   "goals": {
+    "home": 3,
+    "away": 0
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035020,
+    "referee": "Robinson T., England",
+    "timezone": "UTC",
+    "date": "2023-08-26T12:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 32,
+     "name": "Bournemouth"
+    },
+    "away": {
+     "id": 47,
+     "name": "Tottenham"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035021,
+    "referee": "Tierney P., England",
+    "timezone": "UTC",
+    "date": "2023-08-26T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 30,
+     "name": "Arsenal"
+    },
+    "away": {
+     "id": 39,
+     "name": "Fulham"
+    }
+   },
+   "goals": {
+    "home": 2,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035022,
+    "referee": "Bankes P., England",
+    "timezone": "UTC",
+    "date": "2023-08-26T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 33,
+     "name": "Brentford"
+    },
+    "away": {
+     "id": 37,
+     "name": "Crystal Palace"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035023,
+    "referee": "Pawson C., England",
+    "timezone": "UTC",
+    "date": "2023-08-26T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 38,
+     "name": "Everton"
+    },
+    "away": {
+     "id": 49,
+     "name": "Wolves"
+    }
+   },
+   "goals": {
+    "home": 0,
+    "away": 1
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035024,
+    "referee": "Attwell S., England",
+    "timezone": "UTC",
+    "date": "2023-08-26T15:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 43,
+     "name": "Manchester United"
+    },
+    "away": {
+     "id": 45,
+     "name": "Nottingham Forest"
+    }
+   },
+   "goals": {
+    "home": 3,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035025,
+    "referee": "Taylor A., England",
+    "timezone": "UTC",
+    "date": "2023-08-26T17:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 34,
+     "name": "Brighton"
+    },
+    "away": {
+     "id": 48,
+     "name": "West Ham"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 3
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035026,
+    "referee": "Salisbury M., England",
+    "timezone": "UTC",
+    "date": "2023-08-27T14:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 35,
+     "name": "Burnley"
+    },
+    "away": {
+     "id": 31,
+     "name": "Aston Villa"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 3
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035027,
+    "referee": "Gillett J., England",
+    "timezone": "UTC",
+    "date": "2023-08-27T14:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 46,
+     "name": "Sheffield Utd"
+    },
+    "away": {
+     "id": 42,
+     "name": "Manchester City"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035028,
+    "referee": "Brooks J., England",
+    "timezone": "UTC",
+    "date": "2023-08-27T16:30:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 44,
+     "name": "Newcastle"
+    },
+    "away": {
+     "id": 40,
+     "name": "Liverpool"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035029,
+    "referee": "Tierney P., England",
+    "timezone": "UTC",
+    "date": "2023-09-01T20:00:00+00:00",
+    "status": {
+     "short": "FT"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 41,
+     "name": "Luton"
+    },
+    "away": {
+     "id": 48,
+     "name": "West Ham"
+    }
+   },
+   "goals": {
+    "home": 1,
+    "away": 2
+   }
+  },
+  {
+   "fixture": {
+    "id": 1035999,
+    "referee": null,
+    "date": "2024-05-19T15:00:00+00:00",
+    "status": {
+     "short": "NS"
+    }
+   },
+   "league": {
+    "id": 39,
+    "season": 2023
+   },
+   "teams": {
+    "home": {
+     "id": 30,
+     "name": "Arsenal"
+    },
+    "away": {
+     "id": 38,
+     "name": "Everton"
+    }
+   }
+  }
+ ]
+}

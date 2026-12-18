@@ -1,0 +1,78 @@
+{
+ "_mock": "MOCK: datos sintéticos, NO reales (no hay clave de API-Football en desarrollo). Estructura según la documentación pública de API-Football v3 (fixtures/lineups?fixture=1035009). Partidos copiados del fixture real de football-data E0 2023-24; ids, árbitros y jugadores inventados.",
+ "get": "fixtures/lineups?fixture=1035009",
+ "errors": [],
+ "results": 2,
+ "paging": {
+  "current": 1,
+  "total": 1
+ },
+ "response": [
+  {
+   "team": {
+    "id": 43,
+    "name": "Manchester United"
+   },
+   "formation": "4-2-3-1",
+   "startXI": [
+    {
+     "player": {
+      "id": 8001,
+      "name": "Titular Mock A",
+      "number": 9,
+      "pos": "G",
+      "grid": null
+     }
+    },
+    {
+     "player": {
+      "id": 8002,
+      "name": "Titular Mock B",
+      "number": 9,
+      "pos": "F",
+      "grid": null
+     }
+    }
+   ],
+   "substitutes": [
+    {
+     "player": {
+      "id": 8003,
+      "name": "Suplente Mock C",
+      "number": 9,
+      "pos": "M",
+      "grid": null
+     }
+    }
+   ]
+  },
+  {
+   "team": {
+    "id": 49,
+    "name": "Wolves"
+   },
+   "formation": "3-4-3",
+   "startXI": [
+    {
+     "player": {
+      "id": 8004,
+      "name": "Titular Mock D",
+      "number": 9,
+      "pos": "G",
+      "grid": null
+     }
+    },
+    {
+     "player": {
+      "id": 8005,
+      "name": "Titular Mock E",
+      "number": 9,
+      "pos": "D",
+      "grid": null
+     }
+    }
+   ],
+   "substitutes": []
+  }
+ ]
+}

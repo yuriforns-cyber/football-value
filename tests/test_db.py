@@ -12,10 +12,11 @@ EXPECTED_TABLES = {
     "competitions", "teams", "players", "referees", "entity_map", "matches", "match_referees",
     "match_stats", "shots", "player_match_stats", "lineups", "injuries_suspensions",
     "odds_snapshots", "model_outputs", "decisions", "results", "ingest_jobs", "schema_migrations",
+    "raw_files", "api_usage", "match_external_ids",
 }
-EXPECTED_VIEWS = {"v_player_stats_90", "v_match_xg"}
+EXPECTED_VIEWS = {"v_player_stats_90", "v_match_xg", "v_review_queue"}
 RAW_TABLES = {
-    "matches", "match_referees", "match_stats", "shots", "player_match_stats", "lineups",
+    "raw_files", "matches", "match_referees", "match_stats", "shots", "player_match_stats", "lineups",
     "injuries_suspensions", "odds_snapshots",
 }
 NOW = "2026-12-18T10:00:00+00:00"
@@ -121,13 +122,16 @@ def test_foreign_keys_enforced(db):
 
 def test_entity_map_review_queue(db):
     db.execute(
-        "INSERT INTO entity_map (source, entity_type, external_name, status, created_at) "
-        "VALUES ('football_data', 'team', 'Man United', 'pending_review', ?)", (NOW,)
+        "INSERT INTO entity_map (source, entity_type, external_key, external_name, status, "
+        "created_at) VALUES ('football_data', 'team', 'name:Inglaterra|Man United', 'Man United', "
+        "'pending_review', ?)", (NOW,)
     )
+    assert db.execute("SELECT COUNT(*) FROM v_review_queue").fetchone()[0] == 1
     with pytest.raises(sqlite3.IntegrityError):  # auto sin internal_id
         db.execute(
-            "INSERT INTO entity_map (source, entity_type, external_name, status, created_at) "
-            "VALUES ('football_data', 'team', 'Man City', 'auto', ?)", (NOW,)
+            "INSERT INTO entity_map (source, entity_type, external_key, external_name, status, "
+            "created_at) VALUES ('football_data', 'team', 'name:Inglaterra|Man City', 'Man City', "
+            "'auto', ?)", (NOW,)
         )
 
 
