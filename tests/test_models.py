@@ -114,14 +114,17 @@ def test_golden_predictions(league, mcfg):
     """Regresión del modelo: cambiar el modelo obliga a regenerar el fichero dorado
     (FOOTVALUE_REGEN_GOLDEN=1) y a justificarlo en el CHANGELOG."""
     df, _ = league
-    preds = run_league(df, mcfg, start=pd.Timestamp("2022-03-01"), end=pd.Timestamp("2022-03-20"))
+    preds = run_league(df, mcfg, start=pd.Timestamp("2022-09-01"), end=pd.Timestamp("2022-09-20"))
     preds = preds.drop(columns=["refit_date"]).reset_index(drop=True)
+    # un fichero dorado vacío no protege nada: exige los cuatro mercados
+    assert set(preds["market"]) == {"match_odds_1x2", "total_goals", "total_cards", "total_corners"}
     if os.environ.get("FOOTVALUE_REGEN_GOLDEN") == "1" or not GOLDEN.exists():
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         preds.to_csv(GOLDEN, index=False, float_format="%.8f")
         if os.environ.get("FOOTVALUE_REGEN_GOLDEN") != "1":
             pytest.fail("fichero dorado creado; vuelve a ejecutar los tests")
     golden = pd.read_csv(GOLDEN)
+    assert len(golden) == len(preds) > 0
     pd.testing.assert_frame_equal(preds, golden, check_dtype=False, atol=1e-6, rtol=0)
 
 
