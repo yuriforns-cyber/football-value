@@ -32,32 +32,31 @@ logging:
 # -----------------------------------------------------------------------------
 # Ligas. Códigos de football-data.co.uk verificados contra su patrón de URL.
 # understat_code: solo top-5 (xG disponible). null = sin xG.
-# api_football_id: null hasta que lo rellenes. `make api-football-leagues` lista
-#   candidatos (necesita API_FOOTBALL_KEY). No se rellena de memoria.
+# api_football_id: verificados contra /leagues de API-Football (2026-12-18).
 # yellow_includes_second_yellow / fouls_metric: semántica de football-data
 #   según su notes.txt (Inglaterra y Escocia no cuentan la primera amarilla de
 #   una doble amarilla; F2, B1 y G1 publican "free kicks conceded", no faltas).
 # -----------------------------------------------------------------------------
 leagues:
   # Top-5
-  - {code: E0,  name: Premier League,       country: Inglaterra, tier: 1, football_data_code: E0,  understat_code: EPL,        api_football_id: null, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
-  - {code: SP1, name: LaLiga,               country: España,     tier: 1, football_data_code: SP1, understat_code: La_liga,    api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: I1,  name: Serie A,              country: Italia,     tier: 1, football_data_code: I1,  understat_code: Serie_A,    api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: D1,  name: Bundesliga,           country: Alemania,   tier: 1, football_data_code: D1,  understat_code: Bundesliga, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: F1,  name: Ligue 1,              country: Francia,    tier: 1, football_data_code: F1,  understat_code: Ligue_1,    api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: E0,  name: Premier League,       country: Inglaterra, tier: 1, football_data_code: E0,  understat_code: EPL,        api_football_id: 39, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
+  - {code: SP1, name: LaLiga,               country: España,     tier: 1, football_data_code: SP1, understat_code: La_liga,    api_football_id: 140, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: I1,  name: Serie A,              country: Italia,     tier: 1, football_data_code: I1,  understat_code: Serie_A,    api_football_id: 135, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: D1,  name: Bundesliga,           country: Alemania,   tier: 1, football_data_code: D1,  understat_code: Bundesliga, api_football_id: 78, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: F1,  name: Ligue 1,              country: Francia,    tier: 1, football_data_code: F1,  understat_code: Ligue_1,    api_football_id: 61, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
   # Segundas divisiones de las top-5
-  - {code: E1,  name: Championship,         country: Inglaterra, tier: 2, football_data_code: E1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
-  - {code: SP2, name: LaLiga Hypermotion,   country: España,     tier: 2, football_data_code: SP2, understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: I2,  name: Serie B,              country: Italia,     tier: 2, football_data_code: I2,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: D2,  name: 2. Bundesliga,        country: Alemania,   tier: 2, football_data_code: D2,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: F2,  name: Ligue 2,              country: Francia,    tier: 2, football_data_code: F2,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
+  - {code: E1,  name: Championship,         country: Inglaterra, tier: 2, football_data_code: E1,  understat_code: null, api_football_id: 40, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
+  - {code: SP2, name: LaLiga Hypermotion,   country: España,     tier: 2, football_data_code: SP2, understat_code: null, api_football_id: 141, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: I2,  name: Serie B,              country: Italia,     tier: 2, football_data_code: I2,  understat_code: null, api_football_id: 136, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: D2,  name: 2. Bundesliga,        country: Alemania,   tier: 2, football_data_code: D2,  understat_code: null, api_football_id: 79, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: F2,  name: Ligue 2,              country: Francia,    tier: 2, football_data_code: F2,  understat_code: null, api_football_id: 62, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
   # Otras europeas (SUPUESTO: selección pendiente de confirmar)
-  - {code: N1,  name: Eredivisie,           country: Países Bajos, tier: 1, football_data_code: N1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: P1,  name: Primeira Liga,        country: Portugal,   tier: 1, football_data_code: P1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: B1,  name: Jupiler Pro League,   country: Bélgica,    tier: 1, football_data_code: B1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
-  - {code: T1,  name: Süper Lig,            country: Turquía,    tier: 1, football_data_code: T1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
-  - {code: G1,  name: Super League,         country: Grecia,     tier: 1, football_data_code: G1,  understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
-  - {code: SC0, name: Scottish Premiership, country: Escocia,    tier: 1, football_data_code: SC0, understat_code: null, api_football_id: null, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
+  - {code: N1,  name: Eredivisie,           country: Países Bajos, tier: 1, football_data_code: N1,  understat_code: null, api_football_id: 88, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: P1,  name: Primeira Liga,        country: Portugal,   tier: 1, football_data_code: P1,  understat_code: null, api_football_id: 94, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: B1,  name: Jupiler Pro League,   country: Bélgica,    tier: 1, football_data_code: B1,  understat_code: null, api_football_id: 144, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
+  - {code: T1,  name: Süper Lig,            country: Turquía,    tier: 1, football_data_code: T1,  understat_code: null, api_football_id: 203, enabled: true, yellow_includes_second_yellow: true, fouls_metric: fouls}
+  - {code: G1,  name: Super League,         country: Grecia,     tier: 1, football_data_code: G1,  understat_code: null, api_football_id: 197, enabled: true, yellow_includes_second_yellow: true, fouls_metric: free_kicks_conceded}
+  - {code: SC0, name: Scottish Premiership, country: Escocia,    tier: 1, football_data_code: SC0, understat_code: null, api_football_id: 179, enabled: true, yellow_includes_second_yellow: false, fouls_metric: fouls}
 
 # 10 temporadas completas + la temporada en curso.
 seasons:
@@ -190,11 +189,16 @@ markets:
     min_odds: 1.4
     max_odds: 4.0
 
-# SUPUESTO CRÍTICO: cómo cuenta Winamax las tarjetas. Verificar en su
-# reglamento antes de la Fase 2 (p. ej. doble amarilla = 1 roja o 1+1).
+# Reglamento de Winamax España (Fútbol > Tarjetas), aportado por el usuario el
+# 2026-12-18: amarilla 1, roja 2, la segunda amarilla se ignora (doble amarilla = 3),
+# solo jugadores en el campo, 90 min + descanso, nada tras el pitido final.
 cards_counting:
   yellow: 1
-  red: 1
+  red: 2
+  # Inglaterra/Escocia: football-data NO cuenta la primera amarilla de una doble
+  # amarilla. Winamax la cuenta (doble amarilla = 3). Se corrige sumando
+  # cuota_doble_amarilla × rojas en esas ligas. null = sin medir (sin corrección).
+  uk_second_yellow_share: null
 
 # Interfaz (Fase 4)
 ui:
@@ -273,7 +277,10 @@ sources:
     daily_request_limit: 100        # SUPUESTO: plan gratuito, verificar el tuyo
     rate_limit_seconds: null
     refresh_after_hours: 24
-    lineups_days_back: 14           # alineaciones solo de partidos recientes
+    lineups_days_back: 0            # 0 = sin histórico de alineaciones (gastaría el cupo diario)
+    # El plan gratuito solo admite estas temporadas (verificado: 2026-27 -> error 'plan').
+    allowed_seasons: ["2022-2023", "2023-2024", "2024-2025"]
+    card_events_per_run: 50         # eventos de tarjetas (doble amarilla) por ejecución
     suspension_keywords: [Suspended, Red Card, Yellow Cards]   # SUPUESTO
   manual:
     enabled: true

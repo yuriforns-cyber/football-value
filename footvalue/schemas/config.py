@@ -229,6 +229,7 @@ class UiConfig(StrictModel):
 class CardsCountingConfig(StrictModel):
     yellow: int = Field(ge=0)
     red: int = Field(ge=0)
+    uk_second_yellow_share: float | None = Field(default=None, ge=0, le=1)
 
 
 class ConfidenceConfig(StrictModel):
@@ -316,6 +317,8 @@ class ApiFootballSource(StrictModel):
     rate_limit_seconds: float | None = Field(default=None, gt=0)
     refresh_after_hours: float = Field(gt=0)
     lineups_days_back: int = Field(ge=0)
+    allowed_seasons: list[str] | None = None
+    card_events_per_run: int = Field(ge=0)
     suspension_keywords: list[str]
 
 
