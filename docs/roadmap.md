@@ -37,7 +37,7 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 |---|---|---|
 | `make backup` / `make restore` con prueba de restauración real | 1 | ✅ |
 | Migraciones de esquema versionadas | 0-1 | ✅ `footvalue/db/migrations/` |
-| Modo `dry-run` de todo el flujo sin escribir en base | 3-4 | 🔜 Donde hay escrituras con consecuencias. |
+| Modo `dry-run` de todo el flujo sin escribir en base | 3-4 | ✅ `make quote` (Fase 3) e interruptor en la ficha (Fase 4). |
 | Health check: aviso fuerte si una fuente lleva N días sin datos nuevos | 1 | ✅ `make health` (también al final de `make ingest`) |
 | Scheduler con reintentos y cola de errores revisable | 5 | 🔜 Cola de errores ya disponible: `ingest_jobs` y `make review`. |
 | Runbook: qué hacer si una fuente cambia de formato | 5 | 🔜 |
@@ -54,7 +54,7 @@ Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado:
 
 ## Producto (Fase 4)
 
-Ordenar candidatos por EV y filtrar por liga, mercado y cuota · plantillas de motivo de rechazo · historial navegable con CLV por apuesta · exportación a CSV de la ficha. Todo 🔜 Fase 4.
+✅ Ordenar candidatos por EV y filtrar por mercado, señal y cuota · ✅ plantillas de motivo de rechazo · ✅ historial navegable (la columna de CLV llega en la Fase 5) · ✅ exportación a CSV de la ficha y del historial.
 
 ## Documentación
 

@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.5.0] — 2026-12-18 — Fase 4: interfaz
+
+Aceptación: flujo manual de punta a punta que escribe en `decisions` y `odds_snapshots`, testado
+dentro de la app (Streamlit AppTest) y en la capa de servicio. 194 tests en verde.
+
+### Añadido
+- Modelo de producción y precio de partidos futuros, con las variables de más peso.
+- Ficha de decisión: candidatas ordenadas por EV encogido, filtros, semáforo de confianza, top 5 variables, EV con y sin encogimiento, stake, bloqueos y exportación a CSV.
+- Aceptar con stake real y rechazar con plantilla de motivo, en una transacción (`odds_snapshots`, `model_outputs`, `decisions`).
+- Modo dry-run.
+- Historial con filtros, CSV, stake real y liquidación manual.
+- Página de riesgo con kill switch y estado de la cuenta.
+- `make ui`. Migración `0004_ui` (`dataset_hash` en `model_outputs`). Sección `ui` en la config.
+
+### Corregido
+- Caché de configuración y de modelos en la app que no se invalidaba.
+
 ## [0.4.1] — 2026-12-18 — Cierre de la Fase 3 (CERRADA)
 
 ### Corregido
