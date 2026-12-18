@@ -7,7 +7,7 @@ PIP    := $(VENV)/bin/pip
 .DEFAULT_GOAL := help
 .PHONY: help setup check-python venv install env check-config init-db test clean \
         ingest ingest-reparse coverage review api-football-leagues health backup restore backtest \
-        calibrate-value quote kill unkill account risk-status
+        calibrate-value quote kill unkill account risk-status ui
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -79,6 +79,9 @@ account: ## Estado de una cuenta (ARGS="--bookmaker winamax --status limited --m
 
 risk-status: ## Bankroll, cuentas y bloqueos activos
 	$(PY) -m footvalue risk-status
+
+ui: ## Abre la interfaz (ficha de decisión, historial, riesgo) en http://localhost:8501
+	$(PY) -m streamlit run footvalue/ui/app.py --server.headless true --browser.gatherUsageStats false
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest
