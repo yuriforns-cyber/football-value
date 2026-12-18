@@ -1,4 +1,6 @@
-# Fase 5 — Evaluación
+# Fase 5 — Evaluación (CERRADA 2026-12-18)
+
+Aceptada por el usuario. Queda pendiente, por diseño, el informe sobre apuestas reales: se cumplirá cuando se registren desde `make ui`.
 
 ## Qué incluye
 

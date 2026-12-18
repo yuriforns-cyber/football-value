@@ -2,7 +2,9 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [0.6.0] — 2026-12-18 — Fase 5: evaluación
+## [0.6.0] — 2026-12-18 — Fase 5: evaluación (CERRADA)
+
+Fase aceptada por el usuario. Proyecto completo (fases 0-5).
 
 Código de evaluación completo y testado sobre resultados y cierres reales (212 tests). Tu base aún
 no tiene decisiones: el informe sobre datos reales dirá «Sin datos» hasta que registres apuestas.
