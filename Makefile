@@ -5,7 +5,8 @@ PY     := $(VENV)/bin/python
 PIP    := $(VENV)/bin/pip
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check-python venv install env check-config init-db test clean
+.PHONY: help setup check-python venv install env check-config init-db test clean \
+        ingest ingest-reparse coverage review api-football-leagues
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -32,6 +33,21 @@ check-config: ## Valida config.yaml
 
 init-db: ## Crea o migra la base de datos (idempotente)
 	$(PY) -m footvalue init-db
+
+ingest: ## Descarga y carga todas las fuentes (reanudable; ARGS="--leagues E0 --seasons 2024-2025")
+	$(PY) -m footvalue ingest $(ARGS)
+
+ingest-reparse: ## Marca el crudo para volver a parsear (ARGS="--source football_data")
+	$(PY) -m footvalue ingest-reparse $(ARGS)
+
+coverage: ## Informe de cobertura de datos en reports/ingest_coverage.csv
+	$(PY) -m footvalue coverage
+
+review: ## Cola de revisión de entidades (ARGS="confirm <id> <id_interno>" | "new <id>" | "reject <id>")
+	$(PY) -m footvalue review $(or $(ARGS),list)
+
+api-football-leagues: ## Sugiere api_football_id para config.yaml (necesita API_FOOTBALL_KEY)
+	$(PY) -m footvalue api-football-leagues
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest

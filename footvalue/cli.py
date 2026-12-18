@@ -11,7 +11,7 @@ from footvalue import __version__
 from footvalue.db.connection import connect, db_path
 from footvalue.db.migrate import migrate
 from footvalue.logging_setup import setup_logging
-from footvalue.settings import ConfigError, config_version, load_config
+from footvalue.settings import ConfigError, config_version, get_secret, load_config
 
 log = logging.getLogger("footvalue")
 
@@ -19,6 +19,18 @@ log = logging.getLogger("footvalue")
 def format_amount(value: float) -> str:
     """Formato español: 5.000,00."""
     return f"{value:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def _csv_list(value: str | None) -> list[str] | None:
+    return [v.strip() for v in value.split(",") if v.strip()] if value else None
+
+
+def _open(args: argparse.Namespace):
+    config = load_config(args.config)
+    setup_logging(config)
+    conn = connect(config.database)
+    migrate(conn)
+    return config, conn
 
 
 def _cmd_check_config(args: argparse.Namespace) -> int:
@@ -49,6 +61,127 @@ def _cmd_init_db(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pipeline(config, conn):
+    from footvalue.ingest.http import RequestsClient, build_user_agent
+    from footvalue.ingest.pipeline import IngestPipeline
+
+    user_agent = build_user_agent(config.http, get_secret(config.http.contact_env, required=False))
+    return IngestPipeline(config, conn, client_factory=lambda _source: RequestsClient(user_agent))
+
+
+def _cmd_ingest(args: argparse.Namespace) -> int:
+    from footvalue.ingest.coverage import write_coverage
+
+    config, conn = _open(args)
+    try:
+        report = _pipeline(config, conn).run(_csv_list(args.sources), _csv_list(args.leagues),
+                                             _csv_list(args.seasons))
+        write_coverage(conn, config.paths.reports_dir)
+    except KeyboardInterrupt:
+        log.warning("Ingesta interrumpida: se reanudará donde se quedó en la próxima ejecución")
+        return 130
+    finally:
+        conn.close()
+    errors = sum(r.files_error for r in report.sources.values())
+    return 1 if errors else 0
+
+
+def _cmd_reparse(args: argparse.Namespace) -> int:
+    config, conn = _open(args)
+    try:
+        _pipeline(config, conn).reparse(args.source)
+    finally:
+        conn.close()
+    return 0
+
+
+def _cmd_coverage(args: argparse.Namespace) -> int:
+    from footvalue.ingest.coverage import write_coverage
+
+    config, conn = _open(args)
+    try:
+        write_coverage(conn, config.paths.reports_dir)
+    finally:
+        conn.close()
+    return 0
+
+
+def _cmd_review(args: argparse.Namespace) -> int:
+    from footvalue.ingest import review
+
+    config, conn = _open(args)
+    try:
+        if args.action == "list":
+            rows = review.pending(conn)
+            if not rows:
+                print("Cola de revisión vacía.")
+            for r in rows:
+                score = "-" if r["match_score"] is None else f"{r['match_score']:.0f}"
+                print(f"[{r['entity_map_id']}] {r['entity_type']:8} {r['source']:13} "
+                      f"'{r['external_name']}' -> sugerencia: {r['suggested_id']} "
+                      f"({r['suggested_name']}) score {score}")
+            return 0
+        if args.entity_map_id is None:
+            print("Indica el id de la entrada (entity_map_id).", file=sys.stderr)
+            return 2
+        if args.action == "confirm":
+            if args.internal_id is None:
+                print("confirm necesita el id interno de destino.", file=sys.stderr)
+                return 2
+            n = review.confirm(conn, args.entity_map_id, args.internal_id)
+        elif args.action == "new":
+            new_id = review.create_new(conn, args.entity_map_id, args.country)
+            n = 0
+            print(f"Creada entidad nueva con id {new_id}.")
+        else:
+            review.reject(conn, args.entity_map_id)
+            n = 0
+        print(f"Hecho. {n} ficheros marcados para volver a parsear en la próxima `make ingest`.")
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    return 0
+
+
+def _cmd_api_leagues(args: argparse.Namespace) -> int:
+    from footvalue.ingest.api_leagues import suggest_league_ids
+    from footvalue.ingest.fetch import DailyBudget
+    from footvalue.ingest.http import FetchError, RequestsClient, build_user_agent
+
+    config, conn = _open(args)
+    cfg = config.sources.api_football
+    key = get_secret(cfg.api_key_env, required=False)
+    if key is None:
+        print(f"Falta {cfg.api_key_env} en .env.", file=sys.stderr)
+        return 2
+    budget = DailyBudget(conn, "api_football", cfg.daily_request_limit)
+    if not budget.available():
+        print("Límite diario de API-Football agotado.", file=sys.stderr)
+        return 2
+    from footvalue.ingest.raw_store import RawStore
+    from footvalue.ingest.sources import validate_api_football
+
+    client = RequestsClient(build_user_agent(config.http,
+                                             get_secret(config.http.contact_env, required=False)))
+    url = cfg.base_url.rstrip("/") + "/leagues"
+    budget.consume()
+    resp = client.get(url, headers={cfg.api_key_header: key}, timeout=config.http.timeout_seconds)
+    error = validate_api_football(resp)
+    if error or resp.status != 200:
+        print(f"ERROR: {error or FetchError(f'HTTP {resp.status}', permanent=True)}", file=sys.stderr)
+        return 1
+    RawStore(conn, config.paths.raw_dir).save(
+        source="api_football", name="leagues", ext="json", content=resp.content, url=url,
+        http_status=resp.status, content_type=resp.content_type, context={"kind": "af_leagues"})
+    print("Copia el id correcto en leagues[].api_football_id de config.yaml:")
+    for line in suggest_league_ids(config, resp.content):
+        print("  " + line)
+    conn.close()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="footvalue", description="Motor de valor en fútbol")
     parser.add_argument("--version", action="version", version=f"footvalue {__version__}")
@@ -56,6 +189,28 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check-config", help="valida config.yaml").set_defaults(func=_cmd_check_config)
     sub.add_parser("init-db", help="crea o migra la base de datos").set_defaults(func=_cmd_init_db)
+
+    ing = sub.add_parser("ingest", help="descarga y carga las fuentes (reanudable)")
+    ing.add_argument("--sources", help="subconjunto: football_data,understat,api_football")
+    ing.add_argument("--leagues", help="subconjunto de códigos de liga, p. ej. E0,SP1")
+    ing.add_argument("--seasons", help="subconjunto de temporadas, p. ej. 2024-2025")
+    ing.set_defaults(func=_cmd_ingest)
+
+    rep = sub.add_parser("ingest-reparse", help="vuelve a parsear el crudo ya descargado")
+    rep.add_argument("--source", default=None)
+    rep.set_defaults(func=_cmd_reparse)
+
+    sub.add_parser("coverage", help="informe de cobertura de datos").set_defaults(func=_cmd_coverage)
+
+    rv = sub.add_parser("review", help="cola de revisión de entity_map")
+    rv.add_argument("action", choices=["list", "confirm", "new", "reject"])
+    rv.add_argument("entity_map_id", nargs="?", type=int)
+    rv.add_argument("internal_id", nargs="?", type=int)
+    rv.add_argument("--country", default=None, help="país del equipo nuevo (acción new)")
+    rv.set_defaults(func=_cmd_review)
+
+    sub.add_parser("api-football-leagues", help="sugiere api_football_id para config.yaml"
+                   ).set_defaults(func=_cmd_api_leagues)
     return parser
 
 
