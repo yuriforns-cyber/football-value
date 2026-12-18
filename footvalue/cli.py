@@ -78,7 +78,7 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     config, conn = _open(args)
     try:
         report = _pipeline(config, conn).run(_csv_list(args.sources), _csv_list(args.leagues),
-                                             _csv_list(args.seasons))
+                                             _csv_list(args.seasons), args.retry_permanent)
         write_coverage(conn, config.paths.reports_dir)
         from footvalue.ops.health import check_health
 
@@ -416,6 +416,8 @@ def build_parser() -> argparse.ArgumentParser:
     ing.add_argument("--sources", help="subconjunto: football_data,understat,api_football")
     ing.add_argument("--leagues", help="subconjunto de códigos de liga, p. ej. E0,SP1")
     ing.add_argument("--seasons", help="subconjunto de temporadas, p. ej. 2024-2025")
+    ing.add_argument("--retry-permanent", action="store_true",
+                     help="reintenta también los fallos permanentes (p. ej. cuenta reactivada)")
     ing.set_defaults(func=_cmd_ingest)
 
     rep = sub.add_parser("ingest-reparse", help="vuelve a parsear el crudo ya descargado")

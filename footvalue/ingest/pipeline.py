@@ -77,7 +77,7 @@ class IngestPipeline:
 
     # ------------------------------------------------------------ API pública
     def run(self, sources_: list[str] | None = None, leagues: list[str] | None = None,
-            seasons: list[str] | None = None) -> IngestReport:
+            seasons: list[str] | None = None, retry_permanent: bool = False) -> IngestReport:
         selected_sources = sources_ or list(SOURCES)
         lgs = [lg for lg in self.config.enabled_leagues if not leagues or lg.code in leagues]
         sns = [s for s in self.config.seasons.as_list() if not seasons or s in seasons]
@@ -85,6 +85,9 @@ class IngestPipeline:
         log.info("Ingesta: %d ligas, %d temporadas, fuentes %s", len(lgs), len(sns),
                  ", ".join(selected_sources))
         report = IngestReport()
+        if retry_permanent:
+            for name in selected_sources:
+                self.queue.retry_permanent(name)
         steps = {"football_data": self._football_data, "understat": self._understat,
                  "api_football": self._api_football}
         for name in SOURCES:
@@ -225,6 +228,14 @@ class IngestPipeline:
         self._apply(rep, outcome)
         self._enqueue_extra_pages(outcome, cfg.refresh_after_hours)
         self._parse(rep, "api_football")
+        if not (rep.down or rep.budget_exhausted) and cfg.card_events_per_run > 0:
+            self._enqueue(sources.plan_api_football_card_events(self.config, self.conn, with_id), 0)
+            batch = self.queue.pending("api_football", limit=cfg.card_events_per_run,
+                                       key_prefix="events/")
+            if batch:
+                log.info("[api_football] Eventos de tarjetas (ligas británicas con roja): %d", len(batch))
+                self._apply(rep, fetcher.run(batch))
+                self._parse(rep, "api_football")
         if not (rep.down or rep.budget_exhausted):  # alineaciones de partidos recién enlazados
             self._enqueue(sources.plan_api_football_lineups(self.config, self.conn, today),
                           cfg.refresh_after_hours)

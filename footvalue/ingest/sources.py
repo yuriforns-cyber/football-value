@@ -116,6 +116,8 @@ def plan_api_football(config: AppConfig, leagues: list[LeagueConfig], seasons: l
     """Orden = prioridad (el plan diario es corto): temporada en curso primero."""
     src = config.sources.api_football
     base = src.base_url.rstrip("/")
+    if src.allowed_seasons is not None:  # el plan rechaza el resto: no gastar peticiones
+        seasons = [s for s in seasons if s in src.allowed_seasons]
     ordered = sorted(seasons, key=lambda s: (not is_current_season(s, today), -season_start(s)))
     jobs: list[JobSpec] = []
     for endpoint, kind in (("fixtures", "af_fixtures"), ("injuries", "af_injuries")):
@@ -187,3 +189,25 @@ def validate_api_football(resp: HttpResponse) -> FetchError | None:
     if keys & {"requests", "rateLimit"}:
         return FetchError(f"límite de API-Football: {text}", permanent=False, source_down=True)
     return FetchError(f"API-Football: {text}", permanent=True)
+
+
+def plan_api_football_card_events(config: AppConfig, conn: sqlite3.Connection,
+                                  leagues: list[LeagueConfig]) -> list[JobSpec]:
+    """Eventos de tarjetas de partidos con roja en ligas donde football-data no cuenta
+    la primera amarilla de una doble amarilla (para medir la corrección)."""
+    codes = [lg.code for lg in leagues if not lg.yellow_includes_second_yellow]
+    if not codes:
+        return []
+    base = config.sources.api_football.base_url.rstrip("/")
+    marks = ",".join("?" * len(codes))
+    rows = conn.execute(
+        f"SELECT e.external_id FROM match_external_ids e JOIN matches m USING (match_id) "
+        f"JOIN competitions c USING (competition_id) "
+        f"JOIN match_stats s ON s.match_id = m.match_id AND s.source = 'football_data' "
+        f"WHERE e.source = 'api_football' AND c.code IN ({marks}) "
+        f"AND COALESCE(s.home_red, 0) + COALESCE(s.away_red, 0) > 0 "
+        f"ORDER BY m.match_date DESC", codes).fetchall()
+    return [JobSpec(source="api_football", job_key=f"events/{r['external_id']}",
+                    url=f"{base}/fixtures/events?fixture={r['external_id']}",
+                    raw_name=f"events_{r['external_id']}", raw_ext="json",
+                    context={"kind": "af_events", "fixture_id": r["external_id"]}) for r in rows]

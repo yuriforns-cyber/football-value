@@ -46,6 +46,12 @@ def dispatch(raw_source: str, context: dict[str, Any], content: bytes,
             raise ParseError(f"fixture {context['fixture_id']} sin partido enlazado")
         return (api_football.load_lineups(api_football.parse_lineups(content), ctx,
                                           match_id=match_id), api_football.PARSER_VERSION)
+    if raw_source == "api_football" and kind == "af_events":
+        from footvalue.valuation.settlement import parse_card_events
+
+        stats = LoadStats()
+        stats.add("card_events", len(parse_card_events(content)))  # se valida; queda en crudo
+        return stats, api_football.PARSER_VERSION
     if raw_source == "api_football" and kind == "af_leagues":
         return LoadStats(), api_football.PARSER_VERSION  # solo consulta (make api-football-leagues)
     if raw_source == "manual" and kind == "manual":

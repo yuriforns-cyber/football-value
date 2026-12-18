@@ -50,6 +50,16 @@ class JobQueue:
         self.conn = conn
         self.clock = clock
 
+    def retry_permanent(self, source: str) -> int:
+        """Devuelve a la cola los fallos permanentes (p. ej. tras reactivar una cuenta)."""
+        n = self.conn.execute(
+            "UPDATE ingest_jobs SET status = 'pending', attempts = 0, permanent_failure = 0, "
+            "next_attempt_at = NULL, updated_at = ? WHERE source = ? AND status = 'failed' "
+            "AND permanent_failure = 1", (iso(self.clock()), source)).rowcount
+        if n:
+            log.info("[%s] %d fallos permanentes vuelven a la cola (petición explícita)", source, n)
+        return n
+
     def recover(self, source: str) -> tuple[int, int]:
         """Reanuda: 'running' (corte) y fallos reintentables vuelven a 'pending'."""
         now = iso(self.clock())
