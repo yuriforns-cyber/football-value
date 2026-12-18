@@ -2,7 +2,10 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [0.1.0] — 2026-12-18 — Fase 0: esqueleto
+## [0.1.0] — 2026-12-18 — Fase 0: esqueleto (CERRADA)
+
+Fase aceptada: `make setup` crea entorno y base vacía sin errores; 62 tests en verde
+(Python 3.11.18 y 3.13.18). Supuestos S1–S13 vigentes (ver `docs/phases/phase-0.md`).
 
 ### Añadido
 - Estructura de carpetas por fases y paquete `footvalue`.
