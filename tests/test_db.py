@@ -13,6 +13,7 @@ EXPECTED_TABLES = {
     "match_stats", "shots", "player_match_stats", "lineups", "injuries_suspensions",
     "odds_snapshots", "model_outputs", "decisions", "results", "ingest_jobs", "schema_migrations",
     "raw_files", "api_usage", "match_external_ids",
+    "risk_events", "bookmaker_accounts", "config_snapshots", "runs",
 }
 EXPECTED_VIEWS = {"v_player_stats_90", "v_match_xg", "v_review_queue"}
 RAW_TABLES = {

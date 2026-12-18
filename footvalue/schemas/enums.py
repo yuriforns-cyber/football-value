@@ -104,3 +104,19 @@ MARKET_SELECTIONS: dict[MarketId, frozenset[Selection]] = {
 
 # Mercados sin línea (el resto exige línea).
 LINELESS_MARKETS: frozenset[MarketId] = frozenset({MarketId.MATCH_ODDS_1X2})
+
+
+class RiskEventKind(StrEnum):
+    KILL_ON = "kill_on"
+    KILL_OFF = "kill_off"
+    STOP_DAILY = "stop_daily"
+    STOP_WEEKLY = "stop_weekly"
+    STOP_DRAWDOWN = "stop_drawdown"
+    STOP_CLV = "stop_clv"
+    COOLDOWN = "cooldown"
+
+
+class AccountStatus(StrEnum):
+    NORMAL = "normal"
+    LIMITED = "limited"
+    CLOSED = "closed"

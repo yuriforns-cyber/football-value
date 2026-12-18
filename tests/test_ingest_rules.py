@@ -103,7 +103,7 @@ def test_migration_0002_preserves_existing_rows(tmp_path):
     conn.execute("INSERT INTO odds_snapshots (match_id, bookmaker, market, selection, line, odds, "
                  "captured_at, snapshot_kind, source, fetched_at) VALUES "
                  "(1,'pinnacle','match_odds_1x2','home',NULL,2.0,?,'closing','manual',?)", (now, now))
-    assert migrate(conn) == ["0002_ingest"]
+    assert migrate(conn)[0] == "0002_ingest"
     assert conn.execute("SELECT odds, captured_at_exact FROM odds_snapshots").fetchone() == (2.0, 1)
     with pytest.raises(sqlite3.DatabaseError, match="solo inserción"):
         conn.execute("UPDATE odds_snapshots SET odds = 3.0")

@@ -49,6 +49,7 @@ class LoggingConfig(StrictModel):
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR"]
     file: Path
     format: str
+    json_file: Path
 
 
 class LeagueConfig(StrictModel):
@@ -125,6 +126,10 @@ class StakingConfig(StrictModel):
     max_daily_exposure_pct: float = Field(gt=0, le=1)
     stake_rounding: float = Field(gt=0)
     min_stake: float = Field(ge=0)
+    max_exposure_per_match_pct: float = Field(gt=0, le=1)
+    max_exposure_per_team_pct: float = Field(gt=0, le=1)
+    max_exposure_per_league_pct: float = Field(gt=0, le=1)
+    max_exposure_per_market_pct: float = Field(gt=0, le=1)
 
     @model_validator(mode="after")
     def _caps_consistent(self) -> StakingConfig:
@@ -172,9 +177,14 @@ class MarketConfig(StrictModel):
     lines: list[float]
     devig_method: DevigMethod
     ev_threshold: float = Field(ge=0, le=0.5)
+    betting_enabled: bool
+    min_odds: float = Field(gt=1)
+    max_odds: float = Field(gt=1)
 
     @model_validator(mode="after")
     def _coherent(self) -> MarketConfig:
+        if self.min_odds >= self.max_odds:
+            raise ValueError(f"{self.id}: min_odds debe ser menor que max_odds")
         if set(self.selections) != MARKET_SELECTIONS[self.id]:
             raise ValueError(f"selecciones inválidas para {self.id}")
         if self.id in LINELESS_MARKETS:
@@ -187,6 +197,25 @@ class MarketConfig(StrictModel):
                 if line <= 0 or (line * 2) % 2 != 1:
                     raise ValueError(f"línea {line} en {self.id}: solo líneas x.5 en el MVP")
         return self
+
+
+class RiskConfig(StrictModel):
+    timezone: str
+    daily_stop_loss_pct: float = Field(gt=0, le=1)
+    weekly_stop_loss_pct: float = Field(gt=0, le=1)
+    max_drawdown_pct: float = Field(gt=0, le=1)
+    losing_streak: int = Field(ge=1)
+    cooldown_hours: float = Field(ge=0)
+    clv_window: int = Field(ge=1)
+    clv_stop_threshold: float
+
+
+class ValueConfig(StrictModel):
+    signal_on: Literal["shrunk", "raw"]
+    calibration_min_n: int = Field(ge=30)
+    calibration_max_ev: float = Field(gt=0)
+    default_shrink_slope: float = Field(ge=0, le=1)
+    default_shrink_intercept: float
 
 
 class CardsCountingConfig(StrictModel):
@@ -370,6 +399,8 @@ class AppConfig(StrictModel):
     bookmakers: BookmakersConfig
     bankroll: BankrollConfig
     staking: StakingConfig
+    risk: RiskConfig
+    value: ValueConfig
     model: ModelConfig
     markets: list[MarketConfig] = Field(min_length=1)
     cards_counting: CardsCountingConfig

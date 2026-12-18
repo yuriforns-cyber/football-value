@@ -12,6 +12,8 @@ from typing import Annotated, ClassVar
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from footvalue.schemas.enums import (
+    AccountStatus,
+    RiskEventKind,
     LINELESS_MARKETS,
     MARKET_SELECTIONS,
     AbsenceKind,
@@ -346,6 +348,49 @@ class MatchExternalId(CanonicalRow):
     created_at: AwareDatetime
 
 
+class RiskEvent(CanonicalRow):
+    table: ClassVar[str] = "risk_events"
+    event_id: int | None = None
+    kind: RiskEventKind
+    reason: str = Field(min_length=1)
+    details_json: str | None = None
+    created_at: AwareDatetime
+    run_id: str | None = None
+
+
+class BookmakerAccount(CanonicalRow):
+    table: ClassVar[str] = "bookmaker_accounts"
+    account_id: int | None = None
+    bookmaker: str = Field(min_length=1)
+    status: AccountStatus
+    max_stake: float | None = Field(default=None, gt=0)
+    valid_from: AwareDatetime
+    note: str | None = None
+    created_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _limited_needs_cap(self) -> BookmakerAccount:
+        if self.status == AccountStatus.LIMITED and self.max_stake is None:
+            raise ValueError("una cuenta limitada necesita max_stake")
+        return self
+
+
+class ConfigSnapshot(CanonicalRow):
+    table: ClassVar[str] = "config_snapshots"
+    config_version: str = Field(min_length=1)
+    config_yaml: str
+    created_at: AwareDatetime
+
+
+class Run(CanonicalRow):
+    table: ClassVar[str] = "runs"
+    run_id: str = Field(min_length=1)
+    command: str
+    started_at: AwareDatetime
+    config_version: str
+    model_version: str
+
+
 ALL_ROW_MODELS: tuple[type[CanonicalRow], ...] = (
     Competition,
     Team,
@@ -367,4 +412,8 @@ ALL_ROW_MODELS: tuple[type[CanonicalRow], ...] = (
     RawFile,
     ApiUsage,
     MatchExternalId,
+    RiskEvent,
+    BookmakerAccount,
+    ConfigSnapshot,
+    Run,
 )
