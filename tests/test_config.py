@@ -17,7 +17,7 @@ def test_repo_config_is_valid():
     assert config.bankroll.initial == 5000.0
     assert [b.id for b in config.bookmakers.operating] == ["winamax"]
     assert config.bookmakers.sharp.football_data_prefix == "PS"
-    assert config.model.time_decay_half_life_days == 180
+    assert config.model.time_decay_half_life_days == 365  # ajustada en validación (Fase 2)
     assert config.staking.kelly_fraction == 0.25
     assert config.staking.max_stake_pct == 0.02
     assert config.http.default_rate_limit_seconds == 2.5
