@@ -298,8 +298,10 @@ def _cmd_quote(args: argparse.Namespace) -> int:
                          bookmaker=args.bookmaker, p_final=p_final, league=args.league,
                          home_team_id=home_id, away_team_id=away_id, match_key=match_id,
                          line=args.line, p_model=p_model, p_sharp=p_sharp)
+        from footvalue.evaluation.clv import recent_clv
+
         result = assess(cand, config, conn, utc_now(), calibration=load_calibration(config.paths.models_dir),
-                        record=False, run_id=args.run_id)
+                        record=False, run_id=args.run_id, recent_clv=recent_clv(conn, config))
     finally:
         conn.close()
     print("\n".join(result.summary_lines()))
@@ -360,11 +362,75 @@ def _cmd_risk_status(args: argparse.Namespace) -> int:
         for b in config.bookmakers.operating:
             acc = account_state(conn, b.id, now)
             print(f"Cuenta {b.name}: {acc.status}" + (f" (máx. {acc.max_stake:.2f} €)" if acc.max_stake else ""))
-            blocks = evaluate_blocks(conn, config, led, now, acc, record=False)
+            from footvalue.evaluation.clv import recent_clv
+
+            blocks = evaluate_blocks(conn, config, led, now, acc, recent_clv(conn, config), record=False)
             print("Bloqueos: " + ("ninguno" if not blocks else "; ".join(x.reason for x in blocks)))
     finally:
         conn.close()
     return 0
+
+
+def _cmd_evaluate(args: argparse.Namespace) -> int:
+    from footvalue.evaluation.report import build_report
+    from footvalue.ingest.clock import utc_now
+
+    config, conn = _open(args)
+    try:
+        path = build_report(conn, config, config.paths.reports_dir / "evaluation", args.run_id,
+                            utc_now(), settle=not args.no_settle)
+    finally:
+        conn.close()
+    print(f"Informe: {path}")
+    return 0
+
+
+def _cmd_challenger(args: argparse.Namespace) -> int:
+    from footvalue.evaluation.challenger import compare_configs
+
+    config, conn = _open(args)
+    try:
+        challenger = load_config(args.challenger)
+        table = compare_configs(conn, config, challenger, _csv_list(args.leagues))
+    finally:
+        conn.close()
+    out = config.paths.reports_dir / "challenger" / f"{args.run_id}.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out, index=False)
+    print(table.to_string(index=False))
+    print(f"Guardado en {out}. El challenger solo debe sustituir a la config actual en los "
+          "mercados marcados PROMOVER (IC por debajo de 0). No se ha cambiado nada.")
+    return 0
+
+
+def _cmd_book_closing(args: argparse.Namespace) -> int:
+    from footvalue.evaluation.clv import record_book_closing
+    from footvalue.ingest.clock import utc_now
+
+    config, conn = _open(args)
+    try:
+        record_book_closing(conn, args.decision_id, args.odds, utc_now())
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    print("Cuota de cierre de tu casa registrada (CLV contra tu casa).")
+    return 0
+
+
+def _cmd_daily(args: argparse.Namespace) -> int:
+    from footvalue.ops.daily import run_steps
+
+    config = load_config(args.config)
+    base = ["--config", args.config] if args.config else []
+    steps = [("ingest", lambda: main(base + ["ingest", "--sources", "football_data"])),
+             ("evaluate", lambda: main(base + ["evaluate"])),
+             ("health", lambda: main(base + ["health"])),
+             ("backup", lambda: main(base + ["backup"]))]
+    results = run_steps(steps, config.ops.daily_retries, config.ops.daily_retry_wait_seconds,
+                        no_retry=frozenset({"health"}))
+    return 0 if all(v == "ok" for k, v in results.items() if k != "health") else 1
 
 
 def _cmd_api_leagues(args: argparse.Namespace) -> int:
@@ -466,6 +532,20 @@ def build_parser() -> argparse.ArgumentParser:
     ac.set_defaults(func=_cmd_account)
     sub.add_parser("risk-status", help="bankroll, cuentas y bloqueos activos").set_defaults(
         func=_cmd_risk_status)
+
+    ev = sub.add_parser("evaluate", help="liquida lo pendiente e informe de rendimiento (CLV, ROI, vetos)")
+    ev.add_argument("--no-settle", action="store_true", help="no liquidar automáticamente")
+    ev.set_defaults(func=_cmd_evaluate)
+    ch = sub.add_parser("challenger", help="compara una config candidata con la actual fuera de muestra")
+    ch.add_argument("challenger", help="ruta a la config candidata")
+    ch.add_argument("--leagues", default=None)
+    ch.set_defaults(func=_cmd_challenger)
+    bc = sub.add_parser("book-closing", help="registra la cuota de cierre de tu casa para una decisión")
+    bc.add_argument("decision_id", type=int)
+    bc.add_argument("odds", type=float)
+    bc.set_defaults(func=_cmd_book_closing)
+    sub.add_parser("daily", help="tarea diaria con reintentos (ingesta, evaluación, salud, copia)"
+                   ).set_defaults(func=_cmd_daily)
 
     sub.add_parser("health", help="comprueba la salud del pipeline").set_defaults(func=_cmd_health)
     sub.add_parser("backup", help="copia verificada de la base y del crudo").set_defaults(func=_cmd_backup)

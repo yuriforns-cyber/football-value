@@ -141,6 +141,9 @@ def build_candidates(models: LeagueModels, match: MatchInput, odds: list[OddsInp
     prices = {(p.market, p.selection, p.line): p
               for p in price_match(models, match.home_id, match.away_id, config, match.referee_id)}
     weights = blend_weights(config)
+    from footvalue.evaluation.clv import recent_clv
+
+    clv_recent = recent_clv(conn, config)  # alimenta el stop por CLV ("modelo roto")
     sample = min(models.team_matches.get(match.home_id, 0), models.team_matches.get(match.away_id, 0))
     out: list[CandidateView] = []
     for o in odds:
@@ -167,7 +170,8 @@ def build_candidates(models: LeagueModels, match: MatchInput, odds: list[OddsInp
                              p_final=p_final, league=match.league, home_team_id=match.home_id,
                              away_team_id=match.away_id, match_key=match_id, line=o.line,
                              p_model=price.p_model, p_sharp=p_sharp)
-            a = assess(cand, config, conn, now, calibration=calibration, record=False)
+            a = assess(cand, config, conn, now, calibration=calibration, recent_clv=clv_recent,
+                       record=False)
             out.append(CandidateView(o.market, sel, o.line, house, price.p_model, p_sharp, p_final,
                                      w, sem, reasons, sample, deviation, price.contributions, a,
                                      dict(o.reference)))
@@ -226,8 +230,10 @@ def record_decision(conn: sqlite3.Connection, config: AppConfig, models: LeagueM
                          bookmaker=bookmaker, p_final=cv.p_final, league=match.league,
                          home_team_id=match.home_id, away_team_id=match.away_id,
                          match_key=match_id, line=cv.line, p_model=cv.p_model, p_sharp=cv.p_sharp)
+        from footvalue.evaluation.clv import recent_clv
+
         a = assess(cand, config, conn, now, calibration=calibration, record=not dry_run,
-                   run_id=run_id)
+                   run_id=run_id, recent_clv=recent_clv(conn, config))
         if action == "accepted" and not a.signal:
             log.warning("Apuesta aceptada SIN señal del sistema: %s", "; ".join(
                 [b.reason for b in a.blocks] + a.filters) or "stake 0")
@@ -291,7 +297,8 @@ def settle(conn: sqlite3.Connection, decision_id: int, outcome: str, now: dateti
     """Liquidación manual (la automática desde resultados llega en la Fase 5)."""
     from footvalue.schemas.canonical import BetResult
 
-    row = writer.to_db(BetResult(decision_id=decision_id, outcome=outcome, settled_at=now))
+    row = writer.to_db(BetResult(decision_id=decision_id, outcome=outcome, settled_at=now,
+                                settlement_source="manual"))
     conn.execute(f"INSERT INTO results ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
                  tuple(row.values()))
 

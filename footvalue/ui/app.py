@@ -264,7 +264,9 @@ def page_history(config):
         view = df[(df["liga"].isin(leagues) if leagues else True)
                   & (df["mercado"].isin(markets) if markets else True)
                   & (df["acción"].isin(actions) if actions else True)]
-        st.caption("El CLV por apuesta se añadirá en la Fase 5.")
+        from footvalue.evaluation.clv import clv_table
+
+        view = view.merge(clv_table(conn, config).rename(columns={"decision_id": "id"}), on="id", how="left")
         st.dataframe(view, hide_index=True, width="stretch")
         st.download_button("Exportar historial (CSV)", view.to_csv(index=False).encode("utf-8"),
                            file_name="historial_footvalue.csv", mime="text/csv")
@@ -278,6 +280,15 @@ def page_history(config):
                 st.success("Stake real guardado.")
             except ValueError as exc:
                 st.error(str(exc))
+        closing = c4.number_input("Cuota de cierre de tu casa", min_value=0.0, step=0.01)
+        if c4.button("Guardar cierre") and closing > 1:
+            from footvalue.evaluation.clv import record_book_closing
+
+            try:
+                record_book_closing(conn, int(did), closing, utc_now())
+                st.success("Cierre registrado (CLV contra tu casa).")
+            except ValueError as exc:
+                st.error(str(exc))
         outcome = c3.selectbox("Resultado", ["win", "loss", "void", "half_win", "half_loss"])
         if c3.button("Liquidar"):
             try:
@@ -285,6 +296,50 @@ def page_history(config):
                 st.success("Apuesta liquidada.")
             except Exception as exc:  # noqa: BLE001 - se muestra al usuario
                 st.error(f"No se pudo liquidar: {exc}")
+    finally:
+        conn.close()
+
+
+def page_evaluation(config, run_id):
+    from footvalue.evaluation.metrics import bets_frame, performance
+    from footvalue.evaluation.settle import settle_pending
+
+    conn = _conn()
+    try:
+        st.header("Evaluación")
+        if st.button("Liquidar pendientes con los resultados descargados"):
+            rep = settle_pending(conn, config, utc_now())
+            st.info(f"{rep.settled} liquidadas · {rep.pending_no_data} sin resultado aún · "
+                    f"{rep.manual_needed} para liquidar a mano")
+        perf = performance(conn, config)
+        if not perf:
+            st.info("Aún no hay decisiones registradas.")
+            return
+        n_min = config.evaluation.min_bets_per_market
+        st.caption(f"IC {config.evaluation.confidence_level:.0%}. Con menos de {n_min} apuestas "
+                   "liquidadas por mercado el resultado NO es concluyente.")
+        for title, key in (("Tus apuestas", "global"), ("Por mercado", "por_mercado"),
+                           ("Con y sin tus vetos", "vetos"), ("Vetos por motivo", "vetos_por_motivo")):
+            st.subheader(title)
+            st.dataframe(perf[key].astype(str), hide_index=True, width="stretch")
+        df = bets_frame(conn, config)
+        acc = df[(df["action"] == "accepted") & df["outcome"].notna()].sort_values("settled_at")
+        if len(acc):
+            from footvalue.valuation.ledger import bet_pnl
+
+            acc["pnl"] = [bet_pnl(s, o, r, c) for s, o, r, c in
+                          zip(acc["stake_actual"], acc["odds_offered"], acc["outcome"], acc["commission"])]
+            st.subheader("Curva de bankroll")
+            st.line_chart(pd.DataFrame({"bankroll €": config.bankroll.initial + acc["pnl"].cumsum().to_numpy()},
+                                       index=pd.to_datetime(acc["settled_at"])))
+        clv = df[(df["action"] == "accepted")].dropna(subset=["clv_sharp"]).sort_values("decided_at")
+        if len(clv):
+            st.subheader("CLV sharp por apuesta")
+            st.bar_chart(pd.DataFrame({"CLV": clv["clv_sharp"].to_numpy()},
+                                      index=pd.to_datetime(clv["decided_at"])))
+        if len(perf["pendientes"]):
+            st.subheader("Pendientes de liquidar")
+            st.dataframe(perf["pendientes"], hide_index=True)
     finally:
         conn.close()
 
@@ -339,13 +394,15 @@ def main():
     st.set_page_config(page_title="footvalue", page_icon="⚽", layout="wide")
     config, run_id = _config()
     st.sidebar.title("footvalue")
-    page = st.sidebar.radio("Página", ["Ficha de partido", "Historial", "Riesgo"])
+    page = st.sidebar.radio("Página", ["Ficha de partido", "Historial", "Evaluación", "Riesgo"])
     st.sidebar.caption(f"Modelo {config.model.version} · config {config_version(config)[:8]} · "
                        f"run {run_id}")
     if page == "Ficha de partido":
         page_sheet(config, run_id)
     elif page == "Historial":
         page_history(config)
+    elif page == "Evaluación":
+        page_evaluation(config, run_id)
     else:
         page_risk(config, run_id)
 

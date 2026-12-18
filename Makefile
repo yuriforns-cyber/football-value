@@ -7,7 +7,8 @@ PIP    := $(VENV)/bin/pip
 .DEFAULT_GOAL := help
 .PHONY: help setup check-python venv install env check-config init-db test clean \
         ingest ingest-reparse coverage review api-football-leagues health backup restore backtest \
-        calibrate-value quote kill unkill account risk-status ui
+        calibrate-value quote kill unkill account risk-status ui \
+        evaluate challenger book-closing daily
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -82,6 +83,18 @@ risk-status: ## Bankroll, cuentas y bloqueos activos
 
 ui: ## Abre la interfaz (ficha de decisión, historial, riesgo) en http://localhost:8501
 	$(PY) -m streamlit run footvalue/ui/app.py --server.headless true --browser.gatherUsageStats false
+
+evaluate: ## Liquida lo pendiente e informe de CLV, ROI, yield, drawdown y vetos (reports/evaluation/)
+	$(PY) -m footvalue evaluate $(ARGS)
+
+challenger: ## Compara una config candidata con la actual fuera de muestra (CONFIG=ruta.yaml)
+	$(PY) -m footvalue challenger $(CONFIG) $(ARGS)
+
+book-closing: ## Cuota de cierre de tu casa para una decisión (ARGS="<id> <cuota>")
+	$(PY) -m footvalue book-closing $(ARGS)
+
+daily: ## Tarea diaria con reintentos: ingesta, liquidación, informe, salud y copia
+	$(PY) -m footvalue daily
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest
