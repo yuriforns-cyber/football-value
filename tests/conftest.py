@@ -121,6 +121,8 @@ def ingest_raw_config(raw_config: dict, tmp_path: Path) -> dict:
         if lg["code"] == "E0":
             lg["api_football_id"] = 39
     data["sources"]["api_football"]["lineups_days_back"] = 5000
+    # los tests ejercitan el código de API-Football aunque la fuente esté desactivada en uso real
+    data["sources"]["api_football"]["enabled"] = True
     return data
 
 

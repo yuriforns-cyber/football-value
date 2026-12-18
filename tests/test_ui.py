@@ -146,7 +146,7 @@ def test_streamlit_app_renders_all_pages(loaded, ingest_raw_config, tmp_path, mo
     app = AppTest.from_file(str(ROOT / "footvalue" / "ui" / "app.py"), default_timeout=60).run()
     assert not app.exception
     assert any("Ficha de partido" in h.value for h in app.header)
-    for page in ("Historial", "Riesgo"):
+    for page in ("Historial", "Evaluación", "Riesgo"):
         app.sidebar.radio[0].set_value(page).run()
         assert not app.exception
 
