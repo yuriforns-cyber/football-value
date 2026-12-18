@@ -24,3 +24,4 @@ reports/*
 # Copias y bases apartadas por restore
 data/backups/
 data/*.pre-restore-*
+data/models/
