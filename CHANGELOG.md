@@ -2,6 +2,32 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.2.0] — 2026-12-18 — Fase 1: ingesta
+
+Aceptación verificada con datos reales: `make ingest` carga 16 ligas × 11 temporadas
+(57.804 partidos, 1.569.320 cuotas), no duplica al reejecutar y se reanuda tras un
+Ctrl+C y tras un SIGKILL a mitad de la descarga. 120 tests en verde.
+
+### Añadido
+- Migración `0002_ingest`: `raw_files`, `api_usage`, `match_external_ids`, xG en `match_stats`, tipo de cuota `pre_closing` y `captured_at_exact`, `external_key` en `entity_map` y la vista `v_review_queue`.
+- Almacén de crudo inmutable (`data/raw/<fuente>/<fecha>/` + `.meta.json` con URL, timestamp, sha256, código HTTP y tamaño) con escritura atómica.
+- Cola reanudable sobre `ingest_jobs`: reintentos con backoff exponencial, fallos permanentes, refresco de la temporada en curso y cortacircuitos por fuente.
+- Límite de peticiones por fuente (2,5 s), User-Agent identificable y presupuesto diario de API-Football.
+- Resolución de entidades por `entity_map`: coincidencia exacta, emparejamiento por calendario entre fuentes, fuzzy y cola de revisión (`make review`).
+- Parsers sin red para football-data (verificado con ficheros reales), Understat y API-Football (sin verificar; mocks marcados) y CSV manuales con el mismo parser y la misma validación.
+- Fallback manual automático cuando una fuente cae, registrado en el log.
+- Validación de coherencia: se descarta el bloque de estadísticas de las filas corruptas de la fuente (5 de 57.804).
+- Informe de cobertura `reports/ingest_coverage.csv`.
+- Comandos `make ingest`, `ingest-reparse`, `coverage`, `review` y `api-football-leagues`.
+
+### Cambiado
+- `config.yaml`: URL de football-data sin `www`, zona horaria `Europe/London` (verificada), columnas de cuotas por casa, semántica de tarjetas y faltas por liga, parámetros de Understat, API-Football, emparejamiento e ingesta.
+
+### Hallazgos que afectan a fases posteriores
+- Pinnacle desaparece de football-data: cierre al 41 % en 2025-26 y 0 % en 2026-27. Betfair Exchange existe desde 2024-25.
+- football-data publica xG desde 2026-27 en las 16 ligas.
+- Understat devuelve una página de mantenimiento desde el entorno de desarrollo.
+
 ## [0.1.0] — 2026-12-18 — Fase 0: esqueleto (CERRADA)
 
 Fase aceptada: `make setup` crea entorno y base vacía sin errores; 62 tests en verde

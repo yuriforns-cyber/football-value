@@ -2,7 +2,7 @@
 
 Motor local de detección de valor en apuestas de fútbol. Dado un partido introducido a mano, calcula cuotas justas por mercado, las compara con la cuota de la casa, calcula EV y propone un stake (Kelly fraccional). La decisión final es siempre manual. Todo queda registrado para medir CLV y rendimiento.
 
-**Estado: Fase 0 (esqueleto).** Todavía no hay lógica de negocio.
+**Estado: Fase 1 (ingesta) completada.** 16 ligas × 11 temporadas cargadas desde football-data. Todavía no hay modelo.
 
 ## Requisitos
 
@@ -22,6 +22,14 @@ make test
 
 Después rellena `.env` (creado desde `.env.example`). `make help` lista todos los comandos.
 
+## Ingesta
+
+```bash
+make ingest
+```
+
+Es reanudable: si la cortas, la siguiente ejecución sigue donde se quedó. Reejecutarla no duplica nada. La primera carga completa tarda unos 8 minutos (176 ficheros a 1 petición cada 2,5 s). Detalle, cobertura real y CSV manuales en [docs/phases/phase-1.md](docs/phases/phase-1.md).
+
 ## Estructura
 
 ```
@@ -32,13 +40,15 @@ footvalue/
   cli.py                    # python -m footvalue <comando>
   schemas/                  # pydantic: config, filas canónicas, enumerados
   db/migrations/            # SQL versionado (0001_initial.sql)
-  ingest/parsers/           # Fase 1
+  ingest/                   # Fase 1: crudo, cola, entidades, pipeline
+  ingest/parsers/           # un parser por fuente, sin red
   models/ calibration/      # Fase 2
   valuation/                # Fase 3
   ui/                       # Fase 4
   evaluation/               # Fase 5
 data/raw/<fuente>/<fecha>/  # crudo inmutable + .meta.json (Fase 1)
-data/manual/                # fallback manual por CSV
+data/manual/<fuente>/       # fallback manual por CSV (mismo parser)
+reports/                    # informes (ingest_coverage.csv)
 docs/phases/                # README y supuestos de cada fase
 tests/
 ```
@@ -48,7 +58,7 @@ tests/
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Esqueleto | ✅ [docs/phases/phase-0.md](docs/phases/phase-0.md) |
-| 1 | Ingesta | Pendiente |
+| 1 | Ingesta | ✅ [docs/phases/phase-1.md](docs/phases/phase-1.md) |
 | 2 | Modelo y calibración | Pendiente |
 | 3 | Valor y stake | Pendiente |
 | 4 | Interfaz | Pendiente |
