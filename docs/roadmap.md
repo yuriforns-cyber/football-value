@@ -1,0 +1,77 @@
+# Roadmap
+
+Plan de mejoras propuesto por el usuario (2026-12-18), asignado a fases. Estado: ✅ hecho · 🔜 en la fase indicada · 🔁 cambiado respecto a la propuesta (el motivo está en la tabla).
+
+## Integridad y anti-fuga (Fase 2, crítico)
+
+| Punto | Fase | Estado / nota |
+|---|---|---|
+| Test explícito de fuga temporal: ninguna variable usa información posterior al inicio del partido | 2 | 🔜 Test de mutación: se alteran todos los datos del partido y posteriores, y las features y predicciones no deben cambiar. |
+| Auditoría de columnas: marcar los campos post-partido y verificar que el modelo no los toca | 2 | 🔜 Registro de columnas por instante (pre-partido / post-partido / solo benchmark). |
+| Versionado del dataset: hash del conjunto de entrenamiento junto a cada modelo | 2 | 🔜 |
+| Seeds fijas y determinismo en todo lo que entrene | 2 | 🔜 |
+| Fugas detectadas en lo ya construido | 2 | 🔜 (1) La mediana de imputación por competición y temporada usa partidos futuros: tiene que calcularse solo con datos anteriores. (2) El cierre de Pinnacle no puede usarse como `p_sharp` en la mezcla del backtest (en vivo decides antes del cierre): la mezcla usa `pre_closing` y el cierre queda para CLV y benchmark. |
+
+## Registro y trazabilidad (Fases 3-5)
+
+| Punto | Fase | Estado / nota |
+|---|---|---|
+| Log estructurado en JSON con `run_id` y versiones de modelo y config en cada línea | 3 | 🔜 |
+| Tabla de auditoría de cambios de config | 3 | 🔁 Snapshot de la config por ejecución, indexado por `config_version`, más el historial de git. Una tabla propia duplicaría a git para un único usuario. |
+| Snapshots de config por ejecución | 3 | 🔜 El backtest de la Fase 2 ya guarda la config junto a sus resultados. |
+| Registro de la casa usada y de si la cuenta tiene límite | 3-4 | 🔜 Como histórico con fechas: el límite cambia el stake real y sesga los datos. |
+
+## Gestión de riesgo (Fase 3)
+
+| Punto | Fase | Estado / nota |
+|---|---|---|
+| Stop-loss diario y semanal con bloqueo automático | 3 | 🔜 Se añade un stop por drawdown y un stop por "modelo roto": CLV medio negativo en las últimas N apuestas. |
+| Límite de exposición por liga, mercado y equipo (apuestas correlacionadas) | 3 | 🔜 Incluye el límite por partido. |
+| Cuota mínima y máxima por mercado; stake mínimo por liquidez | 3 | 🔜 |
+| Enfriamiento tras X apuestas perdedoras seguidas | 3 | 🔁 Se registra aparte para medir su coste: con EV+ las rachas largas son normales y no indican fallo del modelo. |
+| Kill switch manual de un comando | 3 | 🔜 |
+
+## Operación (Fases 1 y 5)
+
+| Punto | Fase | Estado / nota |
+|---|---|---|
+| `make backup` / `make restore` con prueba de restauración real | 1 | ✅ |
+| Migraciones de esquema versionadas | 0-1 | ✅ `footvalue/db/migrations/` |
+| Modo `dry-run` de todo el flujo sin escribir en base | 3-4 | 🔜 Donde hay escrituras con consecuencias. |
+| Health check: aviso fuerte si una fuente lleva N días sin datos nuevos | 1 | ✅ `make health` (también al final de `make ingest`) |
+| Scheduler con reintentos y cola de errores revisable | 5 | 🔜 Cola de errores ya disponible: `ingest_jobs` y `make review`. |
+| Runbook: qué hacer si una fuente cambia de formato | 5 | 🔜 |
+
+## Calidad del modelo (Fases 2 y 5)
+
+| Punto | Fase | Estado / nota |
+|---|---|---|
+| Calibración por segmentos (liga, rango de cuota, local/visitante) | 2 | 🔜 |
+| Test de regresión del modelo con ficheros dorados | 2 | 🔜 |
+| Intervalos de credibilidad en las probabilidades | 3 | 🔜 Se usan para el "EV con encogimiento" de la Fase 3. |
+| Champion/challenger | 5 | 🔜 Un modelo nuevo solo sustituye al actual si lo bate fuera de muestra. |
+| Detección de drift | 5 | 🔜 |
+
+## Producto (Fase 4)
+
+Ordenar candidatos por EV y filtrar por liga, mercado y cuota · plantillas de motivo de rechazo · historial navegable con CLV por apuesta · exportación a CSV de la ficha. Todo 🔜 Fase 4.
+
+## Documentación
+
+| Punto | Estado / nota |
+|---|---|
+| ADRs (decisión, alternativa descartada y motivo) | 🔜 `docs/adr/` desde la Fase 2. Las decisiones de las Fases 0-1 ya constan en `docs/phases/`. |
+| Glosario de mercados y campos | 🔜 Fase 2 |
+| README de recuperación (levantar el sistema desde cero) | ✅ `docs/recovery.md` |
+
+## Datos extra (por utilidad/coste)
+
+Cada uno entra solo si mejora el log-loss fuera de muestra (regla anti-overfitting).
+
+| Dato | Utilidad | Coste | Fase |
+|---|---|---|---|
+| Descanso y densidad de calendario | Alta | Nulo (sale de `matches`) | 2 (en la especificación). Limitación: solo hay partidos de liga, sin copas ni competiciones europeas. |
+| Importancia del partido / clasificación | Media | Nulo (se calcula con los resultados) | Candidato tras la Fase 2 |
+| Minutos de titulares ausentes | Alta | Alto (cuota de API-Football) | Tras tener clave |
+| Valor de plantilla | Media | Alto (Transfermarkt: scraping frágil y condiciones de uso restrictivas) | Baja prioridad |
+| Clima y césped | Baja | Medio | La última |
