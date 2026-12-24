@@ -7,6 +7,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ### Añadido
 - Página «Radar»: próximos partidos (`fixtures.csv` de football-data, media del mercado como referencia) y cuota mínima que debe pagar tu casa para que haya señal en 1X2, goles y tarjetas. No consulta la casa de apuestas ni escribe en la base.
 - `sources.football_data.fixtures_url` en la config.
+- Señales en papel: al calcular una ficha (con Dry-run apagado), sus señales de valor se guardan solas en `paper_bets`, aparte de las apuestas reales. Página «Señales en papel», liquidación en `make evaluate` y `make daily`, y sección en el informe con EV previsto, yield real y CLV a 1 unidad por señal.
+- Migración `0006_paper`.
 
 ## [0.6.0] — 2026-12-18 — Fase 5: evaluación (CERRADA)
 

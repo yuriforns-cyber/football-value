@@ -13,6 +13,7 @@ import pandas as pd
 from footvalue.calibration.report import md_table
 from footvalue.evaluation.drift import drift_table
 from footvalue.evaluation.metrics import performance
+from footvalue.evaluation.paper import paper_frame, paper_performance, settle_paper
 from footvalue.evaluation.settle import settle_pending
 from footvalue.ingest.sources import is_current_season
 from footvalue.models.dataset import load_dataset
@@ -30,11 +31,32 @@ def _fmt(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _paper_section(conn: sqlite3.Connection, config: AppConfig, rep, out: Path) -> list[str]:
+    L = ["## Señales en papel (sin dinero real)", ""]
+    if rep:
+        L += [f"Liquidación automática: {rep.settled} liquidadas · {rep.pending_no_data} sin "
+              f"resultado aún · {rep.manual_needed} para liquidar a mano.", ""]
+    df = paper_frame(conn, config)
+    tables = paper_performance(df, config)
+    if not tables:
+        return [*L, "Todavía no hay señales guardadas. Se guardan solas al calcular una ficha con "
+                    "el Dry-run apagado.", ""]
+    voided = int((df["outcome"] == "void").sum())
+    L += ["Todas las señales de valor de la ficha, a 1 unidad cada una, las hayas apostado o no. "
+          f"Anuladas (fuera de las cuentas): {voided}.", ""]
+    for title, key in (("Total", "global"), ("Por mercado", "por_mercado"),
+                       ("Por semáforo", "por_semaforo")):
+        L += [f"### {title}", "", md_table(_fmt(tables[key]))]
+        tables[key].to_csv(out / f"papel_{key}.csv", index=False)
+    return L
+
+
 def build_report(conn: sqlite3.Connection, config: AppConfig, out_dir: Path, run_id: str,
                  now: datetime, settle: bool = True) -> Path:
     out = out_dir / run_id
     out.mkdir(parents=True, exist_ok=True)
     settle_rep = settle_pending(conn, config, now) if settle else None
+    paper_rep = settle_paper(conn, config, now) if settle else None
     perf = performance(conn, config)
     lvl = int(config.evaluation.confidence_level * 100)
     L = [f"# Informe de evaluación — {run_id}", "",
@@ -64,6 +86,7 @@ def build_report(conn: sqlite3.Connection, config: AppConfig, out_dir: Path, run
             L += ["## Pendientes de liquidar", "",
                   "Si un partido no se liquida nunca, revisa su fecha: si no coincide con la de "
                   "football-data, quedó duplicado (S37).", "", md_table(perf["pendientes"])]
+    L += _paper_section(conn, config, paper_rep, out)
     df = load_dataset(conn)
     current = [s for s in config.seasons.as_list() if is_current_season(s, now.date())]
     if current:

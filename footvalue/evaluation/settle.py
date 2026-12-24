@@ -80,13 +80,18 @@ def outcome_for(row: pd.Series, config: AppConfig) -> tuple[str | None, str]:
     return ("win" if (over and sel == "over") or (not over and sel == "under") else "loss"), market
 
 
+def is_manual(why: str) -> bool:
+    """¿El motivo de outcome_for pide liquidar a mano (y no solo esperar al resultado)?"""
+    return why.startswith("tarjetas en liga británica")
+
+
 def settle_pending(conn: sqlite3.Connection, config: AppConfig, now: datetime) -> SettleReport:
     rows = pd.read_sql_query(_PENDING_SQL, conn)
     rep = SettleReport()
     for _, row in rows.iterrows():
         outcome, why = outcome_for(row, config)
         if outcome is None:
-            if why.startswith("tarjetas en liga británica"):
+            if is_manual(why):
                 rep.manual_needed += 1
                 log.warning("Decisión %d: %s", row["decision_id"], why)
             else:

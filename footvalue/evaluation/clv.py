@@ -29,6 +29,12 @@ def clv_table(conn: sqlite3.Connection, config: AppConfig) -> pd.DataFrame:
     dec = pd.read_sql_query(
         "SELECT d.decision_id, d.bookmaker, d.odds_offered, d.decided_at, mo.match_id, mo.market, "
         "mo.selection, mo.line FROM decisions d JOIN model_outputs mo USING (output_id)", conn)
+    return clv_for(conn, config, dec)
+
+
+def clv_for(conn: sqlite3.Connection, config: AppConfig, dec: pd.DataFrame) -> pd.DataFrame:
+    """CLV de cualquier lista de apuestas (columnas decision_id, bookmaker, odds_offered,
+    match_id, market, selection, line)."""
     if dec.empty:
         return pd.DataFrame(columns=["decision_id", "clv_sharp", "clv_close", "clv_book",
                                      "sharp_source"])

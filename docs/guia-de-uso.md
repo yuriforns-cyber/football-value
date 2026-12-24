@@ -128,9 +128,22 @@ Abre la candidata (pulsa sobre ella):
   - Si al ir a apostar la cuota de Winamax ha bajado, **vuelve a calcular la ficha con la cuota nueva** antes de aceptar. El valor puede haber desaparecido.
 - **Rechazar:** si la app dice APOSTAR pero tú no apuestas, **recházala con su motivo** (alineación dudosa, la cuota se ha movido…). No es burocracia: la página Evaluación te dirá después si tus vetos te hacen ganar o perder dinero.
 
+### Señales en papel (se guardan solas)
+
+Al pulsar «Calcular ficha» con el **Dry-run apagado**, la app guarda sus señales de valor en la página **Señales en papel**. No tienes que aceptar nada y **no es dinero**: no cambia tu bankroll, tus topes ni la página Evaluación. Sirve para saber si el detector acierta, apuestes o no.
+
+- **Cada señal cuenta 1 unidad**, con la cuota exacta y la hora en que se calculó.
+- **Manda la primera cuota.** Si recalculas el mismo partido, no se duplica ni se cambia.
+- **Solo antes del partido.** Si ya ha empezado o ya tiene resultado, no se guarda.
+- **También se guardan las que la app frena por riesgo** (bloqueos o topes agotados), con el motivo. La cuota tenía valor aunque no tocara apostarla.
+- **Si te equivocas al teclear una cuota**, anúlala en esa página con un motivo y recalcula la ficha. No se borra: queda contada como anulada.
+- **El Radar no guarda señales**, porque no conoce la cuota de tu casa.
+
+Qué mirar: compara **EV previsto** con **yield real**, y fíjate en el **CLV**. Con menos de 500 señales liquidadas por mercado, no saques conclusiones.
+
 ## 6. Después del partido
 
-- **Liquidación automática:** `make daily` (o el botón «Liquidar pendientes» en **Evaluación**) cierra las apuestas cuando football-data publica el resultado. No es inmediato: puede tardar unos días. El botón solo usa los resultados ya descargados; `make daily` además descarga los nuevos.
+- **Liquidación automática:** `make daily` (o el botón «Liquidar pendientes» en **Evaluación**) cierra las apuestas y las señales en papel cuando football-data publica el resultado. No es inmediato: puede tardar unos días. El botón solo usa los resultados ya descargados; `make daily` además descarga los nuevos.
 - **Liquidación a mano** en **Historial** (id de la decisión + resultado) en estos casos:
   - tarjetas en Inglaterra o Escocia con una roja y la línea cerca del total;
   - una apuesta que no se liquida sola (casi siempre porque la fecha estaba mal).

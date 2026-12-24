@@ -6,6 +6,8 @@ hay formularios y presentación.
 
 from __future__ import annotations
 
+import logging
+import sqlite3
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
@@ -14,6 +16,7 @@ import streamlit as st
 
 from footvalue.db.connection import connect
 from footvalue.db.migrate import migrate
+from footvalue.evaluation import paper
 from footvalue.ingest.clock import utc_now
 from footvalue.ingest.http import FetchError, RequestsClient, build_user_agent
 from footvalue.ingest.parsers.base import ParseError
@@ -28,6 +31,8 @@ from footvalue.ui import service as svc
 from footvalue.valuation.calibration import load_calibration
 from footvalue.valuation.ledger import ledger_state
 from footvalue.valuation.risk import account_state, evaluate_blocks, set_account, set_kill
+
+log = logging.getLogger(__name__)
 
 SEMAPHORE = {"verde": "🟢", "ámbar": "🟠", "rojo": "🔴"}
 MARKET_LABEL = {"match_odds_1x2": "1X2", "total_goals": "Goles O/U",
@@ -168,6 +173,8 @@ def page_sheet(config, run_id):
             st.session_state["calc_id"] = calc_id
             st.session_state["sheet"] = {"match": match, "cands": cands, "bookmaker": bookmaker,
                                          "calc_id": calc_id,
+                                         "paper": _save_paper(conn, config, models, match, cands,
+                                                              bookmaker, dry_run, run_id),
                                          "label": f"{home} – {away} ({match_date})"}
         sheet = st.session_state.get("sheet")
         if not sheet:
@@ -178,9 +185,25 @@ def page_sheet(config, run_id):
         conn.close()
 
 
+def _save_paper(conn, config, models, match, cands, bookmaker, dry_run, run_id) -> tuple[str, str]:
+    """Guarda las señales como apuestas en papel. Devuelve (tipo de aviso, texto)."""
+    if dry_run:
+        n = len(paper.value_signals(cands))
+        return "info", f"Papel: Dry-run activado, no se guarda nada ({n} señal(es) en esta ficha)."
+    try:
+        rep = paper.record_signals(conn, config, models, match, cands, bookmaker=bookmaker,
+                                   now=utc_now(), run_id=run_id)
+    except (sqlite3.Error, ValueError) as exc:  # la ficha se enseña igual, pero avisando
+        log.exception("No se pudieron guardar las señales en papel")
+        return "error", f"Papel: NO se han podido guardar las señales ({exc})."
+    return ("warning" if rep.skipped else "success" if rep.saved else "info"), rep.message()
+
+
 def _render_sheet(config, conn, sheet, dry_run, run_id):
     cands = sheet["cands"]
     st.subheader(f"Candidatas · {sheet['label']}")
+    kind, text = sheet["paper"]
+    getattr(st, kind)(text)
     f1, f2, f3 = st.columns(3)
     markets = f1.multiselect("Mercado", sorted({c.market for c in cands}),
                              default=sorted({c.market for c in cands}), format_func=MARKET_LABEL.get)
@@ -437,6 +460,7 @@ def page_evaluation(config, run_id):
         st.header("Evaluación")
         if st.button("Liquidar pendientes con los resultados descargados"):
             rep = settle_pending(conn, config, utc_now())
+            paper.settle_paper(conn, config, utc_now())
             st.info(f"{rep.settled} liquidadas · {rep.pending_no_data} sin resultado aún · "
                     f"{rep.manual_needed} para liquidar a mano")
         perf = performance(conn, config)
@@ -470,6 +494,96 @@ def page_evaluation(config, run_id):
             st.dataframe(perf["pendientes"], hide_index=True)
     finally:
         conn.close()
+
+
+def page_paper(config):
+    conn = _conn()
+    try:
+        st.header("Señales en papel")
+        st.caption("Cada vez que calculas una ficha con el Dry-run apagado, sus señales de valor se "
+                   "guardan aquí solas, a 1 unidad cada una. No es dinero: no cambia tu bankroll, tus "
+                   "topes ni la página Evaluación.")
+        if st.button("Liquidar señales con los resultados descargados"):
+            rep = paper.settle_paper(conn, config, utc_now())
+            st.info(f"{rep.settled} liquidadas · {rep.pending_no_data} sin resultado aún · "
+                    f"{rep.manual_needed} para liquidar a mano")
+        notice = st.session_state.pop("paper_notice", None)
+        if notice:
+            st.success(notice)
+        df = paper.paper_frame(conn, config)
+        if df.empty:
+            st.info("Aún no hay señales guardadas.")
+            return
+        voided = int((df["outcome"] == "void").sum())
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Señales", len(df) - voided)
+        c2.metric("Liquidadas", int(df["outcome"].isin(["win", "loss"]).sum()))
+        c3.metric("Anuladas", voided)
+        st.caption(f"Con menos de {config.evaluation.min_bets_per_market} señales liquidadas por "
+                   "mercado el resultado NO es concluyente. Si el yield real queda muy por debajo del "
+                   "EV previsto, el precio está exagerando el valor.")
+        tables = paper.paper_performance(df, config)
+        for title, key, labels in (("Total", "global", {}), ("Por mercado", "por_mercado", MARKET_LABEL),
+                                   ("Por semáforo", "por_semaforo", {})):
+            if key in tables:
+                st.subheader(title)
+                st.dataframe(_paper_table(tables[key], labels), hide_index=True, width="stretch")
+        st.subheader("Listado")
+        view = pd.DataFrame({
+            "id": df["paper_id"], "partido": df["match_date"], "liga": df["league"],
+            "local": df["home"], "visitante": df["away"], "mercado": df["market"].map(MARKET_LABEL),
+            "selección": df["selection"].map(SEL_LABEL),
+            "línea": df["line"].map(lambda x: "" if pd.isna(x) else f"{x:g}"), "casa": df["bookmaker"],
+            "cuota": df["odds"], "cuota justa": (1 / df["p_final"]).round(3),
+            "EV": df["ev"].map(_pct), "EV encogido": df["ev_shrunk"].map(_pct),
+            "semáforo": df["semaphore"].map(lambda x: f"{SEMAPHORE[x]} {x}"),
+            "resultado": df["outcome"].map({"win": "ganada", "loss": "perdida", "void": "anulada"})
+                                      .fillna("pendiente"),
+            "CLV sharp": df["clv_sharp"].map(_pct), "frenada por riesgo": df["held_back"].fillna(""),
+            "nota": df["note"].fillna(""), "guardada (UTC)": df["detected_at"].str[:16]})
+        st.dataframe(view, hide_index=True, width="stretch")
+        st.download_button("Exportar señales (CSV)", view.to_csv(index=False).encode("utf-8-sig"),
+                           file_name="senales_papel_footvalue.csv", mime="text/csv")
+        pending = df.loc[df["outcome"].isna(), ["paper_id", "home", "away", "market", "selection", "odds"]]
+        if pending.empty:
+            return
+        st.subheader("Anular o liquidar a mano")
+        st.caption("Anula una señal si tecleaste mal la cuota o el partido se aplazó. No se borra: queda "
+                   "como anulada con tu motivo, y al recalcular la ficha se guarda la correcta.")
+        names = {r.paper_id: f"{r.paper_id} · {r.home} – {r.away} · {MARKET_LABEL[r.market]} "
+                             f"{SEL_LABEL[r.selection]} @ {r.odds:.2f}"
+                 for r in pending.itertuples(index=False)}
+        c1, c2, c3 = st.columns([3, 1, 2])
+        chosen = c1.selectbox("Señal pendiente", list(names), format_func=names.get)
+        outcome = c2.selectbox("Resultado", ["void", "win", "loss"],
+                               format_func={"void": "Anular", "win": "Ganada", "loss": "Perdida"}.get)
+        note = c3.text_input("Motivo (obligatorio para anular)")
+        if st.button("Guardar resultado"):
+            try:
+                paper.settle_manual(conn, int(chosen), outcome, utc_now(), note)
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                st.session_state["paper_notice"] = f"Señal {chosen} actualizada."
+                st.rerun()
+    finally:
+        conn.close()
+
+
+def _pct(x) -> str:
+    return "" if x is None or pd.isna(x) else f"{x:+.1%}"
+
+
+def _paper_table(table: pd.DataFrame, labels: dict[str, str]) -> pd.DataFrame:
+    view = table.copy()
+    view["grupo"] = view["grupo"].map(lambda g: labels.get(g, g))
+    for col in ("EV previsto", "EV encogido previsto", "yield real", "acierto", "CLV sharp"):
+        view[col] = view[col].map(_pct if col != "acierto"
+                                  else lambda x: "" if pd.isna(x) else f"{x:.1%}")
+    for col in ("yield IC", "CLV IC"):
+        view[col] = view[col].map(
+            lambda t: "" if any(v is None for v in t) else f"{_pct(t[0])} a {_pct(t[1])}")
+    return view
 
 
 def page_risk(config, run_id):
@@ -522,14 +636,16 @@ def main():
     st.set_page_config(page_title="footvalue", page_icon="⚽", layout="wide")
     config, run_id = _config()
     st.sidebar.title("footvalue")
-    page = st.sidebar.radio("Página", ["Ficha de partido", "Radar", "Historial", "Evaluación",
-                                       "Riesgo"])
+    page = st.sidebar.radio("Página", ["Ficha de partido", "Radar", "Señales en papel", "Historial",
+                                       "Evaluación", "Riesgo"])
     st.sidebar.caption(f"Modelo {config.model.version} · config {config_version(config)[:8]} · "
                        f"run {run_id}")
     if page == "Ficha de partido":
         page_sheet(config, run_id)
     elif page == "Radar":
         page_radar(config)
+    elif page == "Señales en papel":
+        page_paper(config)
     elif page == "Historial":
         page_history(config)
     elif page == "Evaluación":
