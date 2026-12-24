@@ -17,7 +17,11 @@ CONFIG_FILE = ROOT / "config.yaml"
 @pytest.fixture
 def raw_config() -> dict:
     with CONFIG_FILE.open(encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+        data = yaml.safe_load(fh)
+    # Calibración fija de prueba: el resultado no puede depender de data/models, que es
+    # local, cambia con cada backtest y no existe en un clon nuevo (ni en GitHub).
+    data["paths"]["models_dir"] = str(ROOT / "tests" / "fixtures" / "models")
+    return data
 
 
 @pytest.fixture

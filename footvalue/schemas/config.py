@@ -156,6 +156,19 @@ class CornersModelConfig(StrictModel):
     use_pace: bool
 
 
+class RecalibrationConfig(StrictModel):
+    """Capa posterior al modelo (ADR 0009). Lista vacía = desactivada."""
+
+    markets: list[MarketId]
+    min_train_seasons: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _only_markets_without_reference(self) -> RecalibrationConfig:
+        if not set(self.markets) <= {MarketId.TOTAL_CARDS, MarketId.TOTAL_CORNERS}:
+            raise ValueError("model.recalibration.markets solo admite total_cards y total_corners")
+        return self
+
+
 class ModelConfig(StrictModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     seed: int
@@ -168,6 +181,7 @@ class ModelConfig(StrictModel):
     goals: GoalsModelConfig
     cards: CardsModelConfig
     corners: CornersModelConfig
+    recalibration: RecalibrationConfig
 
 
 class MarketConfig(StrictModel):

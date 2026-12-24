@@ -18,6 +18,7 @@ from datetime import date, datetime, time
 import pandas as pd
 
 from footvalue.calibration.devig import devig
+from footvalue.calibration.recalibrate import load_recalibration
 from footvalue.ingest import writer
 from footvalue.ingest.clock import iso
 from footvalue.models.production import LeagueModels, SelectionPrice, price_match
@@ -74,6 +75,7 @@ class CandidateView:
     contributions: list[tuple[str, float]]
     assessment: Assessment
     reference: dict[str, float]
+    p_raw: float | None = None  # p del modelo antes de recalibrar (ADR 0009)
 
     @property
     def ev(self) -> float:
@@ -139,7 +141,8 @@ def build_candidates(models: LeagueModels, match: MatchInput, odds: list[OddsInp
                      match_id: int | None = None) -> list[CandidateView]:
     """Candidatas ordenadas por EV encogido (de mayor a menor). No escribe nada."""
     prices = {(p.market, p.selection, p.line): p
-              for p in price_match(models, match.home_id, match.away_id, config, match.referee_id)}
+              for p in price_match(models, match.home_id, match.away_id, config, match.referee_id,
+                                   recalibration=load_recalibration(config))}
     weights = blend_weights(config)
     from footvalue.evaluation.clv import recent_clv
 
@@ -174,7 +177,7 @@ def build_candidates(models: LeagueModels, match: MatchInput, odds: list[OddsInp
                        record=False)
             out.append(CandidateView(o.market, sel, o.line, house, price.p_model, p_sharp, p_final,
                                      w, sem, reasons, sample, deviation, price.contributions, a,
-                                     dict(o.reference)))
+                                     dict(o.reference), price.p_raw))
     return sorted(out, key=lambda c: -c.ev_shrunk)
 
 

@@ -125,7 +125,7 @@ value:
 # Modelo (Fase 2). Valores PROVISIONALES salvo la semivida.
 # -----------------------------------------------------------------------------
 model:
-  version: "0.1.0"
+  version: "0.2.0"                 # 0.2.0: recalibración de tarjetas y córners (ADR 0009)
   seed: 20261218                   # semilla única (bootstrap); los ajustes son deterministas
   time_decay_half_life_days: 365    # ajustado en validación 2019-21 (180 empeora); ver informe
   min_weight: 0.02                 # filas con peso de decaimiento menor no entran (~1.000 días)
@@ -145,6 +145,11 @@ model:
   corners:
     prior_sd_team: 0.25
     use_pace: false                # ablación en validación: el ritmo EMPEORA el log-loss
+  # Corrige tarjetas y córners con la frecuencia reciente de la liga (ADR 0009). Los
+  # parámetros los calcula `make backtest`. Lista vacía = precio del modelo sin corregir.
+  recalibration:
+    markets: [total_cards, total_corners]
+    min_train_seasons: 2           # temporadas anteriores necesarias para ajustar
 
 # -----------------------------------------------------------------------------
 # Mercados MVP. ev_threshold = EV ENCOGIDO mínimo exigido (suelo). El umbral

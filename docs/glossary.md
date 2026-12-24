@@ -60,3 +60,4 @@
 | Validación | Las 2 siguientes: solo sirven para elegir hiperparámetros. |
 | Holdout | El resto: el veredicto se da aquí. |
 | Ablación | Repetir el backtest quitando o añadiendo una variable para medir su efecto fuera de muestra. |
+| Recalibración | Corrección de las probabilidades de tarjetas y córners con la frecuencia reciente de la liga (ADR 0009). |

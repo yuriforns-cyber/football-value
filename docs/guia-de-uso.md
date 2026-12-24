@@ -80,7 +80,7 @@ Reglas:
 6. Pestañas de mercado:
    - **1X2:** las 3 cuotas de Winamax + las 3 de referencia.
    - **Goles O/U:** línea 2,5. Más/menos de Winamax + referencia.
-   - **Tarjetas:** elige la línea (3,5 / 4,5 / 5,5) y pon solo las cuotas de Winamax. No hay referencia de mercado para tarjetas: el precio es solo del modelo. Ya aplica el reglamento de Winamax (amarilla 1, roja 2).
+   - **Tarjetas:** elige la línea (3,5 / 4,5 / 5,5) y pon solo las cuotas de Winamax. No hay referencia de mercado para tarjetas: el precio es solo del modelo. Ya aplica el reglamento de Winamax (amarilla 1, roja 2). La probabilidad se corrige con la frecuencia reciente de la liga; al desplegar la selección verás también la del modelo sin corregir.
    - **Córners:** desactivado para apostar (el modelo no es fiable aquí). Puedes mirar el precio, pero nunca dará señal.
    - No hace falta rellenar todas las selecciones de Winamax: pon solo las que te interesen.
 7. Pulsa **«Calcular ficha»**. **Si después cambias cualquier dato (cuota, equipo, fecha…), vuelve a pulsarlo:** hasta entonces, la tabla de abajo sigue mostrando el cálculo anterior.

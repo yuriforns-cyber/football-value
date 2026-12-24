@@ -46,6 +46,15 @@ def card_points(yellow, red, leagues, config: AppConfig):
     return pts
 
 
+def league_over_rates(train: pd.DataFrame, total: pd.Series, lines: list[float],
+                      as_of: pd.Timestamp) -> dict[float, float]:
+    """Frecuencia de cada over en los 365 días previos a `as_of` (NaN con menos de 30 partidos)."""
+    recent = total[(train["match_date"] >= as_of - pd.Timedelta(days=365)) & total.notna()]
+    if len(recent) < 30:
+        return {line: np.nan for line in lines}
+    return {line: float((recent > line).mean()) for line in lines}
+
+
 # --------------------------------------------------------------- NB2 penalizada
 @dataclass
 class Group:

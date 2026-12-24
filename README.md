@@ -20,6 +20,8 @@ make setup
 make test
 ```
 
+GitHub ejecuta estas mismas pruebas en Linux y Windows con cada cambio (`.github/workflows/tests.yml`), sin claves y sin descargar datos.
+
 Después rellena `.env` (creado desde `.env.example`). `make help` lista todos los comandos.
 
 ## Ingesta
@@ -43,7 +45,7 @@ footvalue/
   ingest/                   # Fase 1: crudo, cola, entidades, pipeline
   ingest/parsers/           # un parser por fuente, sin red
   models/                   # Fase 2: dataset, goles, tarjetas/córners, backtest
-  calibration/              # Fase 2: de-vig, métricas, w, informe
+  calibration/              # Fase 2: de-vig, métricas, w, recalibración, informe
   valuation/                # Fase 3: EV, stake, libro, riesgo, motor
   ui/                       # Fase 4: service.py (lógica) + app.py (Streamlit)
   evaluation/               # Fase 5: liquidación, CLV, métricas, drift, challenger

@@ -20,6 +20,7 @@ from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
 from footvalue.calibration.devig import devig
+from footvalue.calibration.recalibrate import load_recalibration
 from footvalue.ingest.entities import RESOLVED, external_key
 from footvalue.ingest.http import HttpClient, classify_status
 from footvalue.ingest.parsers.football_data import TOTALS_LINE, FDFixture, parse_fixtures
@@ -197,4 +198,4 @@ def card_prices(match: RadarMatch, config: AppConfig, calibration: dict | None,
 
 def _model_prices(match: RadarMatch, config: AppConfig, models_for: ModelsFor):
     return price_match(models_for(match.league), match.home_id, match.away_id, config,
-                       match.referee_id)
+                       match.referee_id, recalibration=load_recalibration(config))

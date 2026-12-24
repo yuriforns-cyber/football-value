@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from footvalue.models.counts import CountModel, fit_count_model
+from footvalue.calibration.recalibrate import Recalibration
+from footvalue.models.counts import CountModel, card_points, fit_count_model, league_over_rates
 from footvalue.models.dataset import dataset_hash
 from footvalue.models.goals import GoalsModel, fit_goals
 from footvalue.schemas.config import AppConfig
@@ -28,6 +29,8 @@ class LeagueModels:
     corners: CountModel | None
     dataset_hash: str
     team_matches: dict[int, int]  # partidos recientes por equipo (semáforo de muestra)
+    # frecuencia de cada over en la liga, por mercado y línea (entrada de la recalibración)
+    league_rates: dict[str, dict[float, float]] = field(default_factory=dict)
 
 
 @dataclass
@@ -37,6 +40,7 @@ class SelectionPrice:
     line: float | None
     p_model: float
     contributions: list[tuple[str, float]] = field(default_factory=list)  # ordenadas por |valor|
+    p_raw: float | None = None  # antes de recalibrar; None si no se ha recalibrado
 
 
 def fit_league(df: pd.DataFrame, league: str, as_of: pd.Timestamp, config: AppConfig) -> LeagueModels:
@@ -48,8 +52,12 @@ def fit_league(df: pd.DataFrame, league: str, as_of: pd.Timestamp, config: AppCo
     corners = fit_count_model("corners", data, as_of, goals, config)
     window = data[data["match_date"] >= as_of - pd.Timedelta(days=config.ui.sample_window_days)]
     counts = pd.concat([window["home_id"], window["away_id"]]).value_counts()
+    points = card_points(data["hy"] + data["ay"], data["hr"] + data["ar"], data["league"], config)
+    rates = {m.value: league_over_rates(data, total, list(config.market(m).lines), as_of)
+             for m, total in ((MarketId.TOTAL_CARDS, points),
+                              (MarketId.TOTAL_CORNERS, data["hc"] + data["ac"]))}
     return LeagueModels(league, as_of, goals, cards, corners, dataset_hash(data),
-                        {int(k): int(v) for k, v in counts.items()})
+                        {int(k): int(v) for k, v in counts.items()}, rates)
 
 
 def _ranked(components: dict[str, float], top: int) -> list[tuple[str, float]]:
@@ -59,9 +67,11 @@ def _ranked(components: dict[str, float], top: int) -> list[tuple[str, float]]:
 
 def price_match(models: LeagueModels, home_id: int, away_id: int, config: AppConfig,
                 referee_id: int | None = None, rest_home: float = np.nan,
-                rest_away: float = np.nan) -> list[SelectionPrice]:
+                rest_away: float = np.nan,
+                recalibration: dict[str, Recalibration] | None = None) -> list[SelectionPrice]:
     """Probabilidades del modelo para todas las selecciones del MVP y, para cada una,
-    las variables que más contribuyen a su precio (en escala log de la tasa)."""
+    las variables que más contribuyen a su precio (en escala log de la tasa).
+    `recalibration` (ver `load_recalibration`) corrige tarjetas y córners."""
     top = config.ui.top_features
     g = models.goals
     lh, la = g.rates(home_id, away_id, rest_home, rest_away)
@@ -95,6 +105,12 @@ def price_match(models: LeagueModels, home_id: int, away_id: int, config: AppCon
         merged.update({f"{k} (visitante)": v for k, v in ca.items() if k != "base"})
         ranked = _ranked(merged, top)
         for line in lines:
-            out.append(SelectionPrice(market.value, "over", line, over[line], ranked))
-            out.append(SelectionPrice(market.value, "under", line, 1 - over[line], ranked))
+            p, raw_over, raw_under = over[line], None, None
+            r = (recalibration or {}).get(market.value)
+            league_rate = models.league_rates.get(market.value, {}).get(line, np.nan)
+            if r is not None and np.isfinite(league_rate):
+                raw_over, raw_under = p, 1 - p
+                p = float(r.apply(p, league_rate))
+            out.append(SelectionPrice(market.value, "over", line, p, ranked, raw_over))
+            out.append(SelectionPrice(market.value, "under", line, 1 - p, ranked, raw_under))
     return out

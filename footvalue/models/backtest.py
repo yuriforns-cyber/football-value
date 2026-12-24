@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from footvalue.models.counts import card_points, fit_count_model
+from footvalue.models.counts import card_points, fit_count_model, league_over_rates
 from footvalue.models.dataset import ODDS_BOOKS, Timing, column_registry, pre_match_view
 from footvalue.models.goals import fit_goals
 from footvalue.schemas.config import AppConfig
@@ -68,13 +68,6 @@ def _lines(config: AppConfig, market: MarketId) -> list[float]:
     return list(m.lines) if m.enabled else []
 
 
-def _naive_over(train: pd.DataFrame, total: pd.Series, lines: list[float], as_of) -> dict:
-    recent = total[(train["match_date"] >= as_of - pd.Timedelta(days=365)) & total.notna()]
-    if len(recent) < 30:
-        return {line: np.nan for line in lines}
-    return {line: float((recent > line).mean()) for line in lines}
-
-
 def predict_block(block_pre: pd.DataFrame, train: pd.DataFrame, as_of: pd.Timestamp,
                   config: AppConfig, warm: dict) -> list[tuple]:
     """Ajusta con `train` (fecha < as_of) y predice `block_pre` (solo columnas pre-partido)."""
@@ -103,10 +96,10 @@ def predict_block(block_pre: pd.DataFrame, train: pd.DataFrame, as_of: pd.Timest
         "draw": float((train["hg"] == train["ag"]).mean()),
         "away": float((train["hg"] < train["ag"]).mean()),
     }
-    naive_ou = _naive_over(train, tr_goals, ou_lines, as_of)
+    naive_ou = league_over_rates(train, tr_goals, ou_lines, as_of)
     tr_cards = card_points(train["hy"] + train["ay"], train["hr"] + train["ar"], train["league"], config)
-    naive_cards = _naive_over(train, tr_cards, card_lines, as_of)
-    naive_corners = _naive_over(train, train["hc"] + train["ac"], corner_lines, as_of)
+    naive_cards = league_over_rates(train, tr_cards, card_lines, as_of)
+    naive_corners = league_over_rates(train, train["hc"] + train["ac"], corner_lines, as_of)
 
     rows: list[tuple] = []
     lh_all, la_all = goals.rates_vec(block_pre["home_id"].to_numpy(), block_pre["away_id"].to_numpy(),

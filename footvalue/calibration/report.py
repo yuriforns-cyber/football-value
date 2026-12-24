@@ -3,7 +3,8 @@
 Salidas en reports/backtest/<run_id>/: report.md, metrics.json, predictions.csv.gz,
 reliability_<mercado>.png, config_snapshot.yaml, manifest.json (run_id, hash del
 dataset, versiones de modelo y config, semilla, commit). El peso w por mercado se
-guarda además en data/models/blend_weights.json para las fases siguientes.
+guarda además en data/models/blend_weights.json para las fases siguientes, y la
+recalibración de tarjetas y córners en data/models/recalibration.json (ADR 0009).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import pandas as pd
 import yaml
 
 from footvalue.calibration import evaluate as ev
+from footvalue.calibration import recalibrate as rc
 from footvalue.ingest.clock import iso, utc_now
 from footvalue.models.backtest import BacktestOptions, attach_outcomes, run_backtest
 from footvalue.models.dataset import dataset_hash
@@ -31,6 +33,7 @@ log = logging.getLogger(__name__)
 MARKET_NAMES = {"match_odds_1x2": "1X2", "total_goals": "Goles O/U 2.5",
                 "total_cards": "Tarjetas totales", "total_corners": "Córners totales"}
 SHARP_MARKETS = (MarketId.MATCH_ODDS_1X2.value, MarketId.TOTAL_GOALS.value)
+RECAL_MARKETS = (MarketId.TOTAL_CARDS.value, MarketId.TOTAL_CORNERS.value)
 
 
 def md_table(df: pd.DataFrame, floats: int = 4) -> str:
@@ -91,6 +94,27 @@ def _verdict(cmp: dict, a: str, b: str) -> str:
     return f"sin diferencia significativa entre {a} y {b}"
 
 
+def _recalibration_metrics(f: pd.DataFrame, fits: dict[str, rc.Recalibration], holdout: list[str],
+                           config: AppConfig) -> dict:
+    """Recalibrado frente al ingenuo y al modelo original, con la misma muestra."""
+    f = f[f["p_recal"].notna()]
+    recent = sorted(f["season"].unique())[-2:]
+    windows = {"todas": f, "holdout": f[f["season"].isin(holdout)],
+               "últimas 2 temporadas": f[f["season"].isin(recent)]}
+    bias = f[f["y"].notna()].groupby("league")[["p_model", "p_recal", "y"]].mean()
+    return {
+        "comparaciones": {w: {"modelo_vs_ingenuo": _compare(g, "p_model", "p_naive", config),
+                              "recalibrado_vs_ingenuo": _compare(g, "p_recal", "p_naive", config),
+                              "recalibrado_vs_modelo": _compare(g, "p_recal", "p_model", config)}
+                          for w, g in windows.items()},
+        "por_temporada": [{"temporada": s, "a": r.intercept, "peso modelo": r.w_model,
+                           "peso liga": r.w_league, "eventos": r.n_events,
+                           "ajustado hasta": r.trained_until} for s, r in fits.items()],
+        "sesgo_liga": [{"liga": k, "sesgo modelo": r.p_model - r.y, "sesgo recalibrado": r.p_recal - r.y}
+                       for k, r in bias.iterrows()],
+        "fiabilidad": ev.reliability(f, "p_recal", config.backtest.reliability_bins).to_dict("records")}
+
+
 def _plot_reliability(frame: pd.DataFrame, cols: dict[str, str], bins: int, title: str,
                       path: Path) -> None:
     import matplotlib
@@ -139,6 +163,13 @@ def run_and_report(conn, config: AppConfig, reports_dir: Path, models_dir: Path,
     preds = attach_outcomes(run_backtest(df, config), df, config)
     preds = ev.attach_sharp(preds, df, config)
     preds["p_naive"] = preds["p_naive"].astype(float)
+    # Se mide siempre en los dos mercados; la config solo decide si la app la aplica.
+    preds["p_recal"] = np.nan
+    min_seasons = config.model.recalibration.min_train_seasons
+    season_fits: dict = {}
+    for market in RECAL_MARKETS:
+        mask = preds["market"] == market
+        preds.loc[mask, "p_recal"], season_fits[market] = rc.walk_forward(preds[mask], min_seasons)
     log.info("Predicciones fuera de muestra: %d filas en %.0f s", len(preds), time.time() - t0)
 
     metrics: dict = {"run_id": run_id, "markets": {}, "devig": {}, "sharp_candidates": {},
@@ -149,6 +180,9 @@ def run_and_report(conn, config: AppConfig, reports_dir: Path, models_dir: Path,
         f = f[f["season"].isin(holdout)]
         refs = ("p_sharp_pre", "p_sharp_close") if market in SHARP_MARKETS else ("p_naive",)
         metrics["holdout"][market] = {ref: _compare(f, "p_model", ref, config) for ref in refs}
+    metrics["recalibration"] = {
+        m: _recalibration_metrics(_market_frame(preds, m), season_fits[m], holdout, config)
+        for m in RECAL_MARKETS}
     lines_md: list[str] = []
     bins = config.backtest.reliability_bins
     weights: dict = {}
@@ -203,7 +237,7 @@ def run_and_report(conn, config: AppConfig, reports_dir: Path, models_dir: Path,
             cols.update({"mezcla (w final)": "p_blend", "Pinnacle pre-cierre": "p_sharp_pre"}
                         if "p_blend" in f else {"Pinnacle pre-cierre": "p_sharp_pre"})
         else:
-            cols["ingenuo"] = "p_naive"
+            cols.update({"recalibrado": "p_recal", "ingenuo": "p_naive"})
         _plot_reliability(f, cols, bins, f"Fiabilidad — {name}", out / f"reliability_{market}.png")
         mres["fiabilidad"] = {k: ev.reliability(f, c, bins).to_dict("records") for k, c in cols.items()}
         metrics["markets"][market] = mres
@@ -225,6 +259,14 @@ def run_and_report(conn, config: AppConfig, reports_dir: Path, models_dir: Path,
     models_dir.mkdir(parents=True, exist_ok=True)
     for target in (out / "blend_weights.json", models_dir / "blend_weights.json"):
         target.write_text(json.dumps(weights_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Para partidos futuros se ajusta con todo lo ya jugado.
+    recal_doc = rc.to_document(
+        {m: rc.fit(_market_frame(preds, m), min_seasons) for m in RECAL_MARKETS},
+        {k: weights_doc[k] for k in ("run_id", "dataset_hash", "config_version", "model_version",
+                                     "created_at")})
+    for target in (out / rc.FILE_NAME, models_dir / rc.FILE_NAME):
+        target.write_text(json.dumps(recal_doc, indent=2, ensure_ascii=False), encoding="utf-8")
 
     preds.to_csv(out / "predictions.csv.gz", index=False, float_format="%.6f")
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1, default=_json_default,
@@ -394,6 +436,22 @@ def render_report(m: dict, manifest: dict, weights: dict, config: AppConfig) -> 
               md_table(pd.DataFrame(r["segmentos"]["línea"])[
                   ["line", "n", "p_modelo", "frecuencia", "sesgo_modelo", "ll_modelo", "ll_ref", "sesgo_ref"]
               ].rename(columns={"line": "línea", "ll_ref": "ll_ingenuo", "sesgo_ref": "sesgo_ingenuo"}))]
+
+    if m.get("recalibration"):
+        active = {x.value for x in config.model.recalibration.markets}
+        L += ["## Recalibración de tarjetas y córners (ADR 0009)", "",
+              "Mezcla logística del modelo con la frecuencia reciente de la liga. Cada temporada usa "
+              "parámetros ajustados solo con partidos anteriores a su inicio. Ganar al ingenuo no "
+              "demuestra ventaja frente a la casa: no hay cuotas de estos mercados.", ""]
+        for market, r in m["recalibration"].items():
+            rows = [{"muestra": w, "partidos": c["recalibrado_vs_modelo"].get("n_partidos", 0),
+                     "modelo − ingenuo": _fmt_ci(c["modelo_vs_ingenuo"]),
+                     "recalibrado − ingenuo": _fmt_ci(c["recalibrado_vs_ingenuo"]),
+                     "recalibrado − modelo": _fmt_ci(c["recalibrado_vs_modelo"])}
+                    for w, c in r["comparaciones"].items()]
+            L += [f"**{MARKET_NAMES[market]}** ({'en uso' if market in active else 'solo medida'})", "",
+                  md_table(pd.DataFrame(rows)), md_table(pd.DataFrame(r["por_temporada"])),
+                  md_table(pd.DataFrame(r["sesgo_liga"])), md_table(pd.DataFrame(r["fiabilidad"]))]
 
     L += ["## Método de de-vig (Pinnacle; log-loss contra el resultado)", ""]
     for market, rows in m["devig"].items():

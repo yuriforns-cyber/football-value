@@ -244,6 +244,9 @@ def _render_sheet(config, conn, sheet, dry_run, run_id):
                      f"(w = {cv.w:g}) · umbral {a.threshold:.2%} ({a.threshold_source})")
             st.write(f"Semáforo **{cv.semaphore}**: " + ("; ".join(cv.semaphore_reasons) or "muestra y "
                                                           "acuerdo con el mercado suficientes"))
+            if cv.p_raw is not None:
+                st.caption(f"Probabilidad corregida con la frecuencia reciente de la liga; el modelo "
+                           f"sin corregir daba {cv.p_raw:.4f}.")
             if cv.w == 0:
                 st.caption("Con w = 0 el precio final es el del mercado (Fase 2). Las variables "
                            "muestran qué opina el modelo, no qué fija el precio.")

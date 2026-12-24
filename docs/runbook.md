@@ -31,6 +31,7 @@ y añade (ajusta la ruta):
 | `Understat devuelve su página de mantenimiento` | Fuente caída o bloqueo | Fallback manual: `data/manual/understat/matches*.csv`. |
 | `clave de API-Football rechazada` / `account is suspended` | Cuenta bloqueada | `sources.api_football.enabled: false`. Al reactivar: `make ingest ARGS="--sources api_football --retry-permanent"`. |
 | Entidades en la cola de revisión | Nombre nuevo que no se pudo emparejar | `make review`, y después `ARGS="confirm <id> <id_interno>"` o `"new <id>"`. |
+| `Recalibración ignorada: es del modelo…` | `model.version` cambió después del último backtest | `make backtest`. Mientras tanto se usa el precio del modelo sin corregir. |
 | Drift en el informe de evaluación | La temporada se aleja del histórico | No es un error. Precaución en ese mercado y liga; revisa si es real o cambio de fuente; reentrena (`make backtest`). |
 | Decisión que nunca se liquida | Fecha del partido distinta de la de la fuente (duplicado) | Liquida a mano en Historial y anota la fecha correcta para la próxima vez. |
 | Stop o kill switch activo | Regla de riesgo | `make risk-status`. El kill switch solo se quita con `make unkill REASON="..."`. |
