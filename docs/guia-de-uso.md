@@ -36,6 +36,23 @@ make ui
 
 y entra en http://localhost:8501. Deja esa ventana abierta mientras la uses: si la cierras, la app se para. Para cerrarla tú, pulsa `Ctrl + C`.
 
+### Radar: qué partidos mirar
+
+La página **Radar** te ahorra ir partido por partido. Descarga sola los próximos partidos de tus ligas y calcula, para cada apuesta, la **cuota mínima** que tendría que pagar Winamax para que haya valor.
+
+1. Entra en **Radar** y elige **1X2 y goles** o **Tarjetas**.
+2. Ten Winamax abierto al lado y compara. Ejemplo: si en «Local» pone **2,36** y Winamax paga **2,20**, no hay valor. Si paga **2,40**, sí puede haberlo.
+3. Cuando Winamax pague **eso o más**, ve a **Ficha de partido** y rellénala con la cuota de Winamax y la **media actual** de un comparador (apartados 2 y 3). **La ficha es la que decide**: usa cuotas del momento y tiene en cuenta tu bankroll y los bloqueos.
+
+Lo que debes saber:
+
+- **La app no lee Winamax.** La comparación la haces tú, a ojo.
+- **Las cuotas medias no son en directo.** Arriba pone cuándo se actualizaron. Si han pasado muchas horas, o hay noticias de bajas, el mínimo puede haber cambiado.
+- **Si Winamax paga muchísimo más que el mínimo, desconfía:** casi siempre es que ha salido una noticia y la media se ha quedado vieja.
+- **Lo normal es encontrar poco o nada.** No bajes el listón por eso.
+- **Tarjetas:** el precio es solo del modelo, así que ve con prudencia. Tarda unos segundos la primera vez con cada liga. El árbitro puede salir «sin publicar» hasta poco antes del partido.
+- **«—»** significa que ninguna cuota admitida daría señal.
+
 ## 2. Conseguir las cuotas (el paso más importante)
 
 Para cada partido necesitas **dos juegos de cuotas, tomados en el mismo momento**:

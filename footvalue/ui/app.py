@@ -7,6 +7,7 @@ hay formularios y presentación.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
@@ -14,12 +15,15 @@ import streamlit as st
 from footvalue.db.connection import connect
 from footvalue.db.migrate import migrate
 from footvalue.ingest.clock import utc_now
+from footvalue.ingest.http import FetchError, RequestsClient, build_user_agent
+from footvalue.ingest.parsers.base import ParseError
 from footvalue.logging_setup import setup_logging
 from footvalue.models.dataset import load_dataset
 from footvalue.models.production import fit_league
 from footvalue.ops.runs import register_run
 from footvalue.schemas.enums import MarketId
-from footvalue.settings import config_version, load_config
+from footvalue.settings import config_version, get_secret, load_config
+from footvalue.ui import radar
 from footvalue.ui import service as svc
 from footvalue.valuation.calibration import load_calibration
 from footvalue.valuation.ledger import ledger_state
@@ -29,6 +33,7 @@ SEMAPHORE = {"verde": "🟢", "ámbar": "🟠", "rojo": "🔴"}
 MARKET_LABEL = {"match_odds_1x2": "1X2", "total_goals": "Goles O/U",
                 "total_cards": "Tarjetas", "total_corners": "Córners"}
 SEL_LABEL = {"home": "Local", "draw": "Empate", "away": "Visitante", "over": "Más", "under": "Menos"}
+WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
 
 @st.cache_resource
@@ -260,6 +265,118 @@ def _record(config, models, sheet, cv, action, dry_run, run_id, calibration, sta
     (st.info if res.dry_run else st.success)(res.message)
 
 
+@st.cache_data(ttl=3600, show_spinner="Descargando los próximos partidos…")
+def _fixtures(cfg_version: str):
+    """Como mucho una descarga por hora: la fuente solo cambia unas pocas veces al día."""
+    config, _ = _config()
+    contact = get_secret(config.http.contact_env, required=False)
+    return radar.fetch_fixtures(RequestsClient(build_user_agent(config.http, contact)), config)
+
+
+def _radar_odds(price, show_reference: bool) -> str:
+    text = "—" if price.min_odds is None else f"{price.min_odds:.2f}"
+    if show_reference and price.reference is not None:
+        text += f" (media {price.reference:.2f})"
+    return text.replace(".", ",")
+
+
+def _radar_row(match) -> dict:
+    fx = match.fixture
+    day = match.kickoff.date() if match.kickoff else fx.match_date
+    hour = f" {match.kickoff:%H:%M}" if match.kickoff else ""
+    return {"Cuándo": f"{WEEKDAYS[day.weekday()]} {day:%d/%m}{hour}",
+            "Partido": f"{fx.home} – {fx.away}"}
+
+
+def page_radar(config):
+    st.header("Radar")
+    st.write("Cada número es la **cuota mínima** que tiene que pagar Winamax para que haya valor. "
+             "Compárala con lo que ves en Winamax: si paga **eso o más**, rellena la "
+             "«Ficha de partido» con las cuotas de ese momento. Si paga menos, no apuestes.")
+    if st.button("Volver a descargar"):
+        _fixtures.clear()
+    try:
+        data = _fixtures(config_version(config))
+    except (FetchError, ParseError) as exc:
+        st.error("No se han podido descargar los próximos partidos. Prueba otra vez dentro de un "
+                 f"rato con «Volver a descargar». Detalle: {exc}")
+        return
+    if data.updated_at:
+        local = data.updated_at.astimezone(ZoneInfo(config.risk.timezone))
+        st.caption(f"Partidos y cuotas medias actualizados por football-data el {local:%d/%m} a las "
+                   f"{local:%H:%M} (hora de Madrid). No son en directo: antes de apostar, mira la "
+                   "media actual.")
+    if data.invalid_rows:
+        st.warning(f"Se han saltado {data.invalid_rows} filas que la fuente trae mal escritas.")
+    conn = _conn()
+    try:
+        matches = radar.upcoming(data.fixtures, config, conn, utc_now())
+    finally:
+        conn.close()
+    if not matches:
+        st.info("Ahora mismo no hay próximos partidos publicados de tus ligas.")
+        return
+    calibration = load_calibration(config.paths.models_dir)
+
+    def models_for(league: str):
+        return _models(league, date.today() + timedelta(days=1), config_version(config),
+                       str(config.database.path), _data_stamp())
+
+    with_matches = {m.league for m in matches}
+    leagues = [lg.code for lg in config.enabled_leagues if lg.code in with_matches]
+    label = lambda c: f"{c} · {config.league(c).name}"  # noqa: E731
+    view = st.radio("Mercado", ["1X2 y goles", "Tarjetas"], horizontal=True)
+    if view == "1X2 y goles":
+        _radar_markets(config, matches, leagues, label, calibration, models_for)
+    else:
+        _radar_cards(config, matches, leagues, label, calibration, models_for)
+
+
+def _radar_markets(config, matches, leagues, label, calibration, models_for):
+    chosen = st.multiselect("Ligas", leagues, format_func=label, placeholder="Todas")
+    show_reference = st.toggle("Ver también la cuota media", value=False)
+    names = {("match_odds_1x2", "home"): "Local", ("match_odds_1x2", "draw"): "Empate",
+             ("match_odds_1x2", "away"): "Visitante", ("total_goals", "over"): "+2,5",
+             ("total_goals", "under"): "−2,5"}
+    rows = []
+    for m in matches:
+        if chosen and m.league not in chosen:
+            continue
+        prices = {names[p.market, p.selection]: _radar_odds(p, show_reference)
+                  for p in radar.market_prices(m, config, calibration, models_for)}
+        rows.append(_radar_row(m) | {n: prices.get(n, "") for n in names.values()}
+                    | {"Liga": config.league(m.league).name})
+    _radar_table(rows)
+    st.caption("+2,5 / −2,5: más / menos de 2,5 goles. «—»: con ninguna cuota de las que admite la app habría señal. "
+               "Casilla vacía: la fuente no trae la cuota media.")
+
+
+def _radar_cards(config, matches, leagues, label, calibration, models_for):
+    st.warning("Aquí el precio sale **solo de tu modelo**, sin mercado con el que compararlo: "
+               "es menos fiable que 1X2 y goles. Amarilla = 1, roja = 2.")
+    league = st.selectbox("Liga", leagues, format_func=label)
+    rows = []
+    for m in matches:
+        if m.league != league:
+            continue
+        prices = radar.card_prices(m, config, calibration, models_for)
+        row = _radar_row(m)
+        row |= {f"{'+' if p.selection == 'over' else '−'}{p.line:g}".replace(".", ","): _radar_odds(p, False)
+                for p in sorted(prices, key=lambda p: (p.line, p.selection != "over"))}
+        row["Fiabilidad"] = f"{SEMAPHORE[prices[0].semaphore]} {prices[0].semaphore}" if prices else ""
+        rows.append(row | {"Árbitro": m.fixture.referee or "sin publicar"})
+    _radar_table(rows)
+    st.caption("+ / −: más / menos tarjetas que esa línea. «—»: con ninguna cuota de las que admite la app habría señal. Si el árbitro está "
+               "«sin publicar», vuelve a mirar cuando se sepa: puede cambiar la cuota mínima.")
+
+
+def _radar_table(rows):
+    frame = pd.DataFrame(rows).fillna("")
+    st.dataframe(frame, hide_index=True, width="stretch", height=min(700, 38 + 35 * len(frame)))
+    st.download_button("Exportar (CSV)", frame.to_csv(index=False).encode("utf-8-sig"),
+                       file_name="radar_footvalue.csv", mime="text/csv")
+
+
 def page_history(config):
     conn = _conn()
     try:
@@ -405,11 +522,14 @@ def main():
     st.set_page_config(page_title="footvalue", page_icon="⚽", layout="wide")
     config, run_id = _config()
     st.sidebar.title("footvalue")
-    page = st.sidebar.radio("Página", ["Ficha de partido", "Historial", "Evaluación", "Riesgo"])
+    page = st.sidebar.radio("Página", ["Ficha de partido", "Radar", "Historial", "Evaluación",
+                                       "Riesgo"])
     st.sidebar.caption(f"Modelo {config.model.version} · config {config_version(config)[:8]} · "
                        f"run {run_id}")
     if page == "Ficha de partido":
         page_sheet(config, run_id)
+    elif page == "Radar":
+        page_radar(config)
     elif page == "Historial":
         page_history(config)
     elif page == "Evaluación":

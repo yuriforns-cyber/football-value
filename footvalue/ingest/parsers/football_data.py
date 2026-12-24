@@ -149,6 +149,55 @@ def parse(content: bytes, *, odds_columns: dict[str, OddsColumnsConfig],
     return FDParsed(rows, total, stats)
 
 
+@dataclass(frozen=True)
+class FDFixture:
+    """Partido por jugar (fixtures.csv) con las cuotas de una casa o media."""
+
+    division: str
+    match_date: date
+    kickoff_local: time | None  # hora de la fuente (config: kickoff_timezone)
+    home: str
+    away: str
+    referee: str | None
+    odds: dict[tuple[MarketId, Selection], float]
+
+
+def parse_fixtures(content: bytes, *, odds: OddsColumnsConfig) -> tuple[list[FDFixture], LoadStats]:
+    """fixtures.csv: mismas columnas que el histórico, pero sin goles ni estadísticas."""
+    records = read_csv_dicts(content, required={"Div", "Date", "HomeTeam", "AwayTeam"})
+    columns: dict[tuple[MarketId, Selection], str] = {}
+    if odds.h2h:
+        columns |= {(MarketId.MATCH_ODDS_1X2, s): f"{odds.h2h}{c}" for s, c in H2H_SUFFIX.items()}
+    if odds.totals:
+        columns |= {(MarketId.TOTAL_GOALS, s): f"{odds.totals}{c}" for s, c in TOTALS_SUFFIX.items()}
+    stats = LoadStats()
+    out: list[FDFixture] = []
+    for idx, rec in enumerate(records, start=2):
+        try:
+            if not (rec["Div"] and rec["HomeTeam"] and rec["AwayTeam"]):
+                raise ValueError("liga o equipo vacío")
+            match_date, kickoff = _parse_date(rec["Date"]), _parse_time(rec.get("Time"))
+        except ValueError as exc:
+            stats.add("rows_invalid")
+            stats.issue(f"línea {idx}: {exc}")
+            continue
+        quotes = {}
+        for key, column in columns.items():
+            try:
+                price = parse_float(rec.get(column))
+            except ValueError:
+                price = 0.0
+            if price is None:
+                continue
+            if not price > 1.0:
+                stats.add("odds_invalid")
+                continue
+            quotes[key] = price
+        out.append(FDFixture(rec["Div"], match_date, kickoff, rec["HomeTeam"], rec["AwayTeam"],
+                             rec.get("Referee") or None, quotes))
+    return out, stats
+
+
 def _enforce_consistency(values: dict[str, float | int | None], bad_block: bool, line_no: int,
                          stats: LoadStats) -> None:
     """Anula datos incoherentes en vez de cargarlos como válidos."""

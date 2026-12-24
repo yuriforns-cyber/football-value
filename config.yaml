@@ -244,6 +244,7 @@ sources:
     enabled: true
     base_url: https://football-data.co.uk/mmz4281   # www.* redirige aquí (302)
     url_template: "{base_url}/{season_code}/{league_code}.csv"
+    fixtures_url: https://football-data.co.uk/fixtures.csv   # próximos partidos (página Radar)
     rate_limit_seconds: null        # null = usa http.default_rate_limit_seconds
     kickoff_timezone: Europe/London # verificado: LaLiga 21:00 CET aparece como 20:00
     refresh_after_hours: 24         # temporada en curso: se vuelve a descargar

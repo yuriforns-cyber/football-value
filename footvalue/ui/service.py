@@ -106,7 +106,7 @@ def blend_weights(config: AppConfig) -> dict[str, float]:
     return {m: (v or {}).get("w") for m, v in doc.get("weights", {}).items() if (v or {}).get("w") is not None}
 
 
-def _semaphore(config: AppConfig, sample: int, deviation: float | None,
+def semaphore(config: AppConfig, sample: int, deviation: float | None,
                market: str) -> tuple[str, list[str]]:
     """Verde / ámbar / rojo según tamaño de muestra y discrepancia con la referencia sharp."""
     c = config.confidence
@@ -165,7 +165,7 @@ def build_candidates(models: LeagueModels, match: MatchInput, odds: list[OddsInp
             w = weights.get(o.market, 1.0) if p_sharp is not None else 1.0
             p_final = w * price.p_model + (1 - w) * p_sharp if p_sharp is not None else price.p_model
             deviation = abs(price.p_model - p_sharp) if p_sharp is not None else None
-            sem, reasons = _semaphore(config, sample, deviation, o.market)
+            sem, reasons = semaphore(config, sample, deviation, o.market)
             cand = Candidate(market=o.market, selection=sel, odds=house, bookmaker=bookmaker,
                              p_final=p_final, league=match.league, home_team_id=match.home_id,
                              away_team_id=match.away_id, match_key=match_id, line=o.line,

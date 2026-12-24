@@ -280,6 +280,7 @@ class FootballDataSource(StrictModel):
     enabled: bool
     base_url: str = Field(pattern=r"^https://")
     url_template: str
+    fixtures_url: str = Field(pattern=r"^https://")
     rate_limit_seconds: float | None = Field(default=None, gt=0)
     kickoff_timezone: str
     refresh_after_hours: float = Field(gt=0)
