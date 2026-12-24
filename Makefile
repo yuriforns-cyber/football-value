@@ -1,8 +1,19 @@
 # footvalue — comandos reproducibles. Uso: make help
-PYTHON ?= python3
 VENV   ?= .venv
+# En Windows (Git Bash + make) el venv usa Scripts/ y python.exe.
+ifeq ($(OS),Windows_NT)
+# 3.13 y no "py -3": las versiones fijadas en requirements.txt no existen para 3.15.
+PYTHON ?= py -3.13
+PY     := $(VENV)/Scripts/python.exe
+# Fuerza UTF-8 en consola y ficheros (Windows usa cp1252 por defecto).
+export PYTHONUTF8 := 1
+export PYTHONIOENCODING := utf-8
+else
+PYTHON ?= python3
 PY     := $(VENV)/bin/python
-PIP    := $(VENV)/bin/pip
+endif
+# pip vía "python -m pip": en Windows pip.exe no puede actualizarse a sí mismo.
+PIP    := $(PY) -m pip
 
 .DEFAULT_GOAL := help
 .PHONY: help setup check-python venv install env check-config init-db test clean \
@@ -82,7 +93,7 @@ risk-status: ## Bankroll, cuentas y bloqueos activos
 	$(PY) -m footvalue risk-status
 
 ui: ## Abre la interfaz (ficha de decisión, historial, riesgo) en http://localhost:8501
-	$(PY) -m streamlit run footvalue/ui/app.py --server.headless true --browser.gatherUsageStats false
+	$(PY) -m streamlit run footvalue/ui/app.py --server.headless true --server.address localhost --browser.gatherUsageStats false
 
 evaluate: ## Liquida lo pendiente e informe de CLV, ROI, yield, drawdown y vetos (reports/evaluation/)
 	$(PY) -m footvalue evaluate $(ARGS)
