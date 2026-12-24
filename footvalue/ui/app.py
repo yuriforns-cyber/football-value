@@ -128,7 +128,12 @@ def page_sheet(config, run_id):
         bookmaker = c2.selectbox("Casa", bookmakers,
                                  index=bookmakers.index(config.ui.default_bookmaker)
                                  if config.ui.default_bookmaker in bookmakers else 0)
-        dry_run = c3.toggle("Dry-run (no escribe)", value=False)
+        # Streamlit olvida los controles que no se pintan: sin esto, visitar otra página
+        # apagaría el Dry-run y una prueba acabaría guardada.
+        if "dry_run" not in st.session_state:
+            st.session_state["dry_run"] = st.session_state.get("dry_run_saved", False)
+        dry_run = c3.toggle("Dry-run (no escribe)", key="dry_run")
+        st.session_state["dry_run_saved"] = dry_run
         teams = _teams(conn, league)
         if len(teams) < 2:
             st.warning("No hay equipos recientes de esta liga en la base. Ejecuta `make ingest`.")
@@ -152,7 +157,12 @@ def page_sheet(config, run_id):
                              str(config.database.path), _data_stamp())
             cands = svc.build_candidates(models, match, odds, config, conn, utc_now(), bookmaker,
                                          load_calibration(config.paths.models_dir))
+            # calc_id: cada cálculo estrena sus casillas (stake real, motivo); si no, Streamlit
+            # conservaría los valores tecleados o sugeridos en la ficha anterior.
+            calc_id = st.session_state.get("calc_id", 0) + 1
+            st.session_state["calc_id"] = calc_id
             st.session_state["sheet"] = {"match": match, "cands": cands, "bookmaker": bookmaker,
+                                         "calc_id": calc_id,
                                          "label": f"{home} – {away} ({match_date})"}
         sheet = st.session_state.get("sheet")
         if not sheet:
@@ -190,6 +200,7 @@ def _render_sheet(config, conn, sheet, dry_run, run_id):
     calibration = load_calibration(config.paths.models_dir)
     for i, cv in enumerate(shown):
         a = cv.assessment
+        wid = f"{sheet['calc_id']}-{cv.market}-{cv.selection}-{cv.line}"
         line = f" {cv.line:g}" if cv.line is not None else ""
         title = (f"{SEMAPHORE[cv.semaphore]} {MARKET_LABEL[cv.market]} · {SEL_LABEL[cv.selection]}{line} "
                  f"@ {cv.house_odds:.2f} · EV {cv.ev:+.1%} (encogido {cv.ev_shrunk:+.1%}) · "
@@ -220,13 +231,13 @@ def _render_sheet(config, conn, sheet, dry_run, run_id):
             ca, cr = st.columns(2)
             with ca:
                 stake_real = st.number_input("Stake real (€)", min_value=0.0, value=float(cv.stake),
-                                             step=0.5, key=f"sr-{i}")
+                                             step=0.5, key=f"sr-{wid}")
                 if st.button("Aceptar", key=f"acc-{i}", type="primary"):
                     _record(config, models, sheet, cv, "accepted", dry_run, run_id, calibration,
                             stake_real=stake_real)
             with cr:
-                tmpl = st.selectbox("Motivo de rechazo", config.ui.reject_reasons, key=f"rt-{i}")
-                text = st.text_input("Detalle (opcional)", key=f"rx-{i}")
+                tmpl = st.selectbox("Motivo de rechazo", config.ui.reject_reasons, key=f"rt-{wid}")
+                text = st.text_input("Detalle (opcional)", key=f"rx-{wid}")
                 if st.button("Rechazar", key=f"rej-{i}"):
                     _record(config, models, sheet, cv, "rejected", dry_run, run_id, calibration,
                             template=tmpl, text=text)

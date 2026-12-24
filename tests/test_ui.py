@@ -184,3 +184,57 @@ def test_streamlit_manual_flow_end_to_end(loaded, ingest_raw_config, ingest_conf
     conn.close()
     assert [r["action"] for r in rows] == ["accepted", "rejected"]
     assert rows[1]["reject_reason"].startswith("[") and all(r["source"] == "ui" for r in rows)
+
+
+def test_streamlit_stake_real_follows_recalculation(loaded, ingest_raw_config, tmp_path, monkeypatch):
+    """Al recalcular la ficha, «Stake real» y el motivo de rechazo no heredan los de la anterior."""
+    import yaml
+    from streamlit.testing.v1 import AppTest
+
+    from .conftest import ROOT
+
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text(yaml.safe_dump(ingest_raw_config, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setenv("FOOTVALUE_CONFIG", str(cfg_file))
+    app = AppTest.from_file(str(ROOT / "footvalue" / "ui" / "app.py"), default_timeout=60).run()
+
+    def sheet(house: float) -> tuple[float, float]:
+        app.number_input(key="sheet-match_odds_1x2-home-h").set_value(house)
+        for sel, ref in (("home", 2.10), ("draw", 3.50), ("away", 3.70)):
+            app.number_input(key=f"sheet-match_odds_1x2-{sel}-r").set_value(ref)
+        app.run()
+        next(b for b in app.button if b.label == "Calcular ficha").click().run()
+        assert not app.exception
+        suggested = next(m for m in app.metric if m.label == "Stake sugerido").value
+        real = next(n for n in app.number_input if n.label == "Stake real (€)").value
+        return float(suggested.split()[0]), real
+
+    first, real = sheet(2.25)
+    assert real == first > 0
+    next(t for t in app.text_input if t.label == "Detalle (opcional)").set_value("nota vieja").run()
+    second, real = sheet(2.35)
+    assert second > first and real == second
+    assert next(t for t in app.text_input if t.label == "Detalle (opcional)").value == ""
+
+
+def test_streamlit_dry_run_survives_page_change(loaded, ingest_raw_config, tmp_path, monkeypatch):
+    """Ir a otra página y volver no apaga el Dry-run (se guardaría una apuesta de práctica)."""
+    import yaml
+    from streamlit.testing.v1 import AppTest
+
+    from .conftest import ROOT
+
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text(yaml.safe_dump(ingest_raw_config, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setenv("FOOTVALUE_CONFIG", str(cfg_file))
+    app = AppTest.from_file(str(ROOT / "footvalue" / "ui" / "app.py"), default_timeout=60).run()
+
+    def dry_run():
+        return next(t for t in app.toggle if t.label.startswith("Dry-run"))
+
+    assert dry_run().value is False
+    for wanted in (True, False):
+        dry_run().set_value(wanted).run()
+        app.sidebar.radio[0].set_value("Historial").run()
+        app.sidebar.radio[0].set_value("Ficha de partido").run()
+        assert not app.exception and dry_run().value is wanted
