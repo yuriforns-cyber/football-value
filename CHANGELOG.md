@@ -11,6 +11,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Migración `0006_paper`.
 - Recalibración de tarjetas y córners con la frecuencia reciente de la liga (ADR 0009). Backtest `20261224T210133Z_50a4ae36`, holdout: recalibrado − modelo −0,0040 [−0,0050, −0,0031] en tarjetas y −0,0022 [−0,0030, −0,0014] en córners. No hay cuotas de estos mercados: no demuestra ventaja frente a la casa. Los córners siguen desactivados para apostar.
 - Pruebas automáticas en GitHub (Linux y Windows) con cada cambio.
+- Escáner (`make scan`, `scan-loop`, `scan-setup` y página «Escáner»): cuotas de Winamax por OddsPapi contra Pinnacle en la misma pasada, señales en papel y avisos. Nunca apuesta. Apagado hasta que pongas tu clave. Probado solo con respuestas simuladas (ADR 0011).
+- Avisos en la app y, si lo activas, en tu Telegram.
+- Página «En directo» y `make inplay-backtest` (ADR 0010). Al descanso, 41.158 partidos: 0,8205 frente a 0,8623 de la frecuencia por marcador en 1X2. Informativa: no da señales.
+- Página «Tenis» y `make tennis`, con los ficheros que descargues (ADR 0012). Sin medir aún con datos reales.
+- Acceso con usuario y contraseña, opcional (página «Acceso»).
+- Migración `0007_scan`: tablas `scan_runs`, `scan_evaluations` y `alerts`.
 
 ### Cambiado
 - `model.version` pasa a 0.2.0. El modelo de conteo y su fichero dorado no cambian.

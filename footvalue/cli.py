@@ -470,6 +470,143 @@ def _cmd_api_leagues(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_inplay_backtest(args: argparse.Namespace) -> int:
+    from footvalue.ingest.clock import iso, utc_now
+    from footvalue.models.inplay import run_backtest
+
+    config, conn = _open(args)
+    try:
+        path, m = run_backtest(conn, config, iso(utc_now()))
+    finally:
+        conn.close()
+    print(f"Directo, medido al descanso en {m['partidos']} partidos ({' a '.join(m['temporadas'])}):")
+    for key, name in (("1x2", "1X2"), ("ou", "Goles 2,5")):
+        r = m[key]
+        print(f"  {name}: error {r['modelo']:.4f}; frecuencia por marcador {r['frecuencia']:.4f}; "
+              f"diferencia {r['diferencia']:+.4f} [{r['ic'][0]:+.4f}, {r['ic'][1]:+.4f}]")
+    print(f"Guardado en {path}. No mide rentabilidad: no hay cuotas en directo.")
+    return 0
+
+
+def _cmd_tennis(args: argparse.Namespace) -> int:
+    from footvalue.ingest.clock import iso, utc_now
+    from footvalue.tennis import files, model
+
+    config = load_config(args.config)
+    setup_logging(config)
+    if not config.tennis.enabled:
+        print("El tenis está apagado en config.yaml (tennis.enabled).", file=sys.stderr)
+        return 2
+    try:
+        data = files.load(config)
+        path = model.build(data, config, iso(utc_now()))
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(f"{len(data.files)} ficheros, {len(data.matches)} partidos ({data.invalid} filas ilegibles, "
+          f"{data.duplicated} repetidas).")
+    state = model.load_state(config)
+    for name, tour in state["tours"].items():
+        m = tour["metrics"]
+        if m is None:
+            print(f"  {name}: sin años suficientes con cuotas para medirlo.")
+            continue
+        print(f"  {name}: {m['n']} partidos ({m['years'][0]}-{m['years'][1]}). Error: modelo {m['model']:.4f}, "
+              f"mercado {m['market']:.4f}, mezcla {m['blend']:.4f}; mezcla − mercado {m['diff']:+.4f} "
+              f"[{m['ic'][0]:+.4f}, {m['ic'][1]:+.4f}] -> se usa "
+              f"{'la mezcla' if tour['use_blend'] else 'solo el mercado'}")
+    for problem in state["problems"]:
+        print(f"  Aviso: {problem}")
+    print(f"Guardado en {path}")
+    return 0
+
+
+def _scan_once(config, conn, run_id: str):
+    from footvalue.scan import factory, runner
+
+    return runner.run_scan(conn, config, provider=factory.make_provider(conn, config),
+                           fixtures_client=factory.fixtures_client(config),
+                           models_for=factory.models_loader(conn, config), run_id=run_id)
+
+
+def _cmd_scan(args: argparse.Namespace) -> int:
+    import time
+
+    from footvalue.ingest.clock import utc_now
+    from footvalue.scan import factory, runner
+
+    config, conn = _open(args)
+    try:
+        if why := factory.missing(config):
+            print(f"No se puede escanear: {why}.", file=sys.stderr)
+            return 2
+        while True:
+            try:
+                rep = _scan_once(config, conn, args.run_id)
+            except runner.ScanBusy as exc:
+                print(f"No se escanea: {exc}.", file=sys.stderr)
+                return 1
+            print(f"Escáner {rep.status}: {rep.message()}")
+            if not args.loop:
+                return 1 if rep.status == "error" else 0
+            if rep.permanent:
+                print("Se detiene: repetirlo no lo arreglaría.", file=sys.stderr)
+                return 1
+            wait = runner.next_wait(config, factory.make_provider(conn, config).budget.left(), utc_now())
+            print(f"Próxima pasada en {wait.total_seconds() / 60:.0f} min. Para pararlo: Ctrl+C")
+            time.sleep(wait.total_seconds())
+    except KeyboardInterrupt:
+        print("Escáner parado.")
+        return 0
+    finally:
+        conn.close()
+
+
+def _cmd_scan_setup(args: argparse.Namespace) -> int:
+    """Comprueba la clave y que el proveedor habla como dice su documentación."""
+    from footvalue.ingest.http import FetchError
+    from footvalue.ingest.parsers.base import ParseError
+    from footvalue.scan import factory
+    from footvalue.scan.oddspapi import QuotaExceeded
+
+    config, conn = _open(args)
+    cfg = config.sources.oddspapi
+    if get_secret(cfg.api_key_env, required=False) is None:
+        print(f"Falta tu clave: escríbela en el fichero .env, en {cfg.api_key_env}=", file=sys.stderr)
+        conn.close()
+        return 2
+    try:
+        provider = factory.make_provider(conn, config)
+        plan: dict = {}
+        for sub in provider.account().get("subscriptions") or []:
+            plan |= sub.get("bookmakers") or {}
+            print(f"Plan: {sub.get('request_count')} de {sub.get('request_limit')} peticiones usadas")
+        missing_books = [s for s in (*cfg.bookmakers.values(), cfg.reference) if s not in plan]
+        for slug in (*cfg.bookmakers.values(), cfg.reference):
+            print(f"  Casa {slug}: {'incluida' if slug in plan else 'NO aparece en tu plan'}")
+        good, issues = provider.tournaments()
+        for league, number in good.items():
+            print(f"  Liga {league}: correcta (torneo {number})")
+        for issue in issues:
+            league = issue.split(":")[0]
+            options = provider.candidates(cfg.tournaments[league].category)
+            print(f"  {issue}. Opciones: " + "; ".join(f"{i} {n}" for i, n in options[:30]))
+        wanted = {(m.value, line): kind for m, kind in config.scanner.markets.items()
+                  for line in (config.market(m).lines or [None])}
+        found = {(m, line) for m, line, _ in provider.markets(wanted).values()}
+        for market, line in wanted:
+            print(f"  Mercado {market}{'' if line is None else f' {line:g}'}: "
+                  f"{'correcto' if (market, line) in found else 'NO encontrado'}")
+        ok = not issues and found == set(wanted) and not missing_books
+        print("Todo listo." if ok else "Hay puntos que revisar antes de activar el escáner.")
+        return 0 if ok else 1
+    except (FetchError, ParseError, QuotaExceeded) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        conn.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="footvalue", description="Motor de valor en fútbol")
     parser.add_argument("--version", action="version", version=f"footvalue {__version__}")
@@ -555,6 +692,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("api-football-leagues", help="sugiere api_football_id para config.yaml"
                    ).set_defaults(func=_cmd_api_leagues)
+
+    sc = sub.add_parser("scan", help="escáner: cuotas de Winamax contra la referencia (papel y avisos)")
+    sc.add_argument("--loop", action="store_true", help="repite hasta que lo pares")
+    sc.set_defaults(func=_cmd_scan)
+    sub.add_parser("scan-setup", help="comprueba tu clave de OddsPapi, ligas y mercados"
+                   ).set_defaults(func=_cmd_scan_setup)
+    sub.add_parser("inplay-backtest", help="ajusta y mide el cálculo en directo (al descanso)"
+                   ).set_defaults(func=_cmd_inplay_backtest)
+    sub.add_parser("tennis", help="lee tus ficheros de tenis, ajusta el modelo y lo mide"
+                   ).set_defaults(func=_cmd_tennis)
     return parser
 
 

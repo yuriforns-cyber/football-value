@@ -290,6 +290,20 @@ sources:
     suspension_keywords: [Suspended, Red Card, Yellow Cards]   # SUPUESTO
   manual:
     enabled: true
+  # Cuotas de Winamax España por un intermediario (ADR 0011). La clave va en .env.
+  oddspapi:
+    base_url: https://api.oddspapi.io/v4
+    api_key_env: ODDSPAPI_KEY
+    monthly_request_limit: 240      # el plan gratuito da 250 al mes (web del proveedor, 2026-12-25)
+    rate_limit_seconds: 1
+    catalog_ttl_days: 30            # ligas, equipos y mercados se guardan en disco
+    tournaments_per_request: 5
+    # `make scan-setup` comprueba estos números y te enseña los de otras ligas.
+    tournaments:
+      SP1: {id: 8,  name: LaLiga,         category: spain}    # de la documentación del proveedor
+      E0:  {id: 17, name: Premier League, category: england}  # SUPUESTO: sin comprobar
+    bookmakers: {winamax: winamax.es}
+    reference: pinnacle
 
 backup:
   keep_last: 7                      # copias que se conservan (las más antiguas se borran)
@@ -352,3 +366,40 @@ evaluation:
 ops:
   daily_retries: 2
   daily_retry_wait_seconds: 300
+
+# Escáner automático (make scan). Apagado: necesita tu clave de OddsPapi en .env.
+# Nunca apuesta: guarda señales en papel y crea avisos.
+scanner:
+  enabled: false
+  bookmaker: winamax
+  leagues: [SP1, E0]                # hasta 5 ligas cuestan lo mismo: 2 peticiones por pasada
+  # Solo mercados con referencia. Tarjetas y córners, fuera: no está comprobado que
+  # las reglas del intermediario coincidan con las de Winamax.
+  markets: {match_odds_1x2: 1x2, total_goals: totals}
+  horizon_hours: 48                 # partidos que empiezan antes de este plazo
+  interval_minutes: 180             # con `make scan-loop`; se alarga solo si falta cuota mensual
+  kickoff_tolerance_minutes: 15     # si la hora no cuadra, el partido no se valora
+  max_reference_gap_minutes: 10     # entre leer Winamax y leer la referencia
+  max_plausible_ev: 0.15            # por encima se marca como sospechoso y no da señal
+
+alerts:
+  telegram:                         # opcional: tu propio bot, con sus datos en .env
+    enabled: false
+    base_url: https://api.telegram.org
+    token_env: TELEGRAM_BOT_TOKEN
+    chat_env: TELEGRAM_CHAT_ID
+    max_per_run: 10
+
+# Usuario y contraseña de la app: se crean en la página «Acceso». Sin usuario, no se pide nada.
+access:
+  max_attempts: 5
+  lock_seconds: 300
+  session_minutes: 240
+
+# Tenis: ganador del partido con los ficheros que descargues en data/manual/tennis (ADR 0012).
+tennis:
+  enabled: true
+  folder: tennis
+  warmup_years: 3
+  min_player_matches: 20
+  ev_threshold: 0.03

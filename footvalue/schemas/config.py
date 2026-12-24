@@ -341,11 +341,32 @@ class ManualSource(StrictModel):
     enabled: bool
 
 
+class OddsPapiTournament(StrictModel):
+    id: int
+    name: str      # tal como lo llama el proveedor: si no coincide, la liga no se usa
+    category: str  # país, en el formato del proveedor
+
+
+class OddsPapiConfig(StrictModel):
+    """Intermediario que publica las cuotas de Winamax España (ADR 0011)."""
+
+    base_url: str = Field(pattern=r"^https://")
+    api_key_env: str
+    monthly_request_limit: int = Field(ge=1)
+    rate_limit_seconds: float = Field(gt=0)
+    catalog_ttl_days: float = Field(gt=0)
+    tournaments_per_request: int = Field(ge=1, le=5)
+    tournaments: dict[str, OddsPapiTournament]
+    bookmakers: dict[str, str]  # id de casa en footvalue -> nombre en el proveedor
+    reference: str              # casa sharp, leída en la misma pasada
+
+
 class SourcesConfig(StrictModel):
     football_data: FootballDataSource
     understat: UnderstatSource
     api_football: ApiFootballSource
     manual: ManualSource
+    oddspapi: OddsPapiConfig
 
 
 class BackupConfig(StrictModel):
@@ -422,6 +443,50 @@ class OpsConfig(StrictModel):
     daily_retry_wait_seconds: float = Field(ge=0)
 
 
+class ScannerConfig(StrictModel):
+    enabled: bool
+    bookmaker: str
+    leagues: list[str]
+    markets: dict[MarketId, str]     # mercado -> nombre del tipo de mercado en el proveedor
+    horizon_hours: float = Field(gt=0)
+    interval_minutes: int = Field(ge=5)
+    kickoff_tolerance_minutes: int = Field(ge=0, le=180)
+    max_reference_gap_minutes: float = Field(gt=0)
+    max_plausible_ev: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _only_markets_with_reference(self) -> ScannerConfig:
+        if not set(self.markets) <= {MarketId.MATCH_ODDS_1X2, MarketId.TOTAL_GOALS}:
+            raise ValueError("scanner.markets solo admite match_odds_1x2 y total_goals")
+        return self
+
+
+class TelegramConfig(StrictModel):
+    enabled: bool
+    base_url: str = Field(pattern=r"^https://")
+    token_env: str
+    chat_env: str
+    max_per_run: int = Field(ge=1)
+
+
+class AlertsConfig(StrictModel):
+    telegram: TelegramConfig
+
+
+class AccessConfig(StrictModel):
+    max_attempts: int = Field(ge=1)
+    lock_seconds: int = Field(ge=1)
+    session_minutes: int = Field(ge=1)
+
+
+class TennisConfig(StrictModel):
+    enabled: bool
+    folder: str                      # dentro de paths.manual_dir
+    warmup_years: int = Field(ge=1)  # años que solo sirven para arrancar el rating
+    min_player_matches: int = Field(ge=1)
+    ev_threshold: float = Field(ge=0, le=0.5)
+
+
 class AppConfig(StrictModel):
     project: ProjectConfig
     paths: PathsConfig
@@ -449,6 +514,10 @@ class AppConfig(StrictModel):
     backtest: BacktestConfig
     evaluation: EvaluationConfig
     ops: OpsConfig
+    scanner: ScannerConfig
+    alerts: AlertsConfig
+    access: AccessConfig
+    tennis: TennisConfig
 
     @model_validator(mode="after")
     def _cross_checks(self) -> AppConfig:
@@ -462,6 +531,13 @@ class AppConfig(StrictModel):
             raise ValueError("la casa sharp debe figurar en sources.football_data.odds_columns")
         if self.backtest.min_train_seasons >= len(self.seasons.as_list()):
             raise ValueError("backtest.min_train_seasons deja sin temporadas de validación")
+        if self.scanner.bookmaker not in {b.id for b in self.bookmakers.operating}:
+            raise ValueError("scanner.bookmaker debe ser una casa de bookmakers.operating")
+        if self.scanner.bookmaker not in self.sources.oddspapi.bookmakers:
+            raise ValueError("scanner.bookmaker debe figurar en sources.oddspapi.bookmakers")
+        if not set(self.scanner.leagues) <= set(self.sources.oddspapi.tournaments) & set(codes):
+            raise ValueError("scanner.leagues: cada liga debe estar en leagues y en "
+                             "sources.oddspapi.tournaments")
         return self
 
     @property

@@ -6,7 +6,7 @@ Python ≥ 3.11, GNU Make y git. Unos 1,5 GB libres: la base ocupa ~400 MB y cad
 
 ## Opción A: con copia de seguridad (recomendada)
 
-Lo que no está en git hay que llevarlo a mano: `data/backups/` (la última copia: `.json`, `.sqlite` y `_raw.tar.gz`) y tu `.env`.
+Lo que no está en git hay que llevarlo a mano: `data/backups/` (la última copia: `.json`, `.sqlite` y `_raw.tar.gz`) y tu `.env`. Si usas tenis, también `data/manual/tennis/`.
 
 ```bash
 git clone <tu-repo> football-value

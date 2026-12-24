@@ -171,6 +171,40 @@ En la página **Evaluación**:
 
 Los **máximos** recortan el stake (a 0 € si ya no queda margen). Los **stops, la caída máxima, el enfriamiento y el kill switch** bloquean: el stake pasa a 0 € y la ficha muestra el motivo. **No te los saltes** apostando por tu cuenta.
 
+## 9. Funciones opcionales
+
+### Escáner de Winamax y avisos
+
+Lee las cuotas de Winamax, las compara con Pinnacle en ese momento y guarda las señales **en papel**. Nunca apuesta. Cubre 1X2 y goles de LaLiga y Premier; tarjetas y córners siguen a mano.
+
+1. Crea tú una cuenta gratuita en `oddspapi.io` y copia tu clave.
+2. Abre el fichero `.env` y añade `ODDSPAPI_KEY=` seguido de la clave. No la pongas en ningún otro sitio.
+3. Comprueba que todo cuadra:
+   ```bash
+   make scan-setup
+   ```
+4. En `config.yaml`, apartado `scanner`, cambia `enabled: false` por `enabled: true`.
+5. Déjalo funcionando en una ventana abierta (se para con Ctrl+C):
+   ```bash
+   make scan-loop
+   ```
+
+Con el plan gratuito salen unas 4 pasadas al día, así que verás algunas señales tarde. Antes de apostar, comprueba siempre que Winamax sigue pagando la cuota mínima que dice el aviso.
+
+**Avisos en Telegram** (opcional): crea tu bot con BotFather, pon `TELEGRAM_BOT_TOKEN=` y `TELEGRAM_CHAT_ID=` en `.env` y activa `alerts.telegram.enabled`.
+
+### En directo
+
+Una vez, `make inplay-backtest`. Después, en la página **En directo**, escribe las cuotas de antes del partido, el minuto y el marcador. Es información: no da señales, y solo está comprobado al descanso.
+
+### Tenis
+
+Descarga con tu navegador los ficheros anuales de `tennis-data.co.uk` (al menos 5 años seguidos), guárdalos en `data/manual/tennis` y ejecuta `make tennis`. Te dirá si el modelo mejora al mercado; si no lo mejora, no se usa.
+
+### Contraseña
+
+En la página **Acceso** puedes crear un usuario. Protege la pantalla de la app, no los ficheros del ordenador.
+
 ## Errores típicos que hay que evitar
 
 1. Poner como referencia la **cuota máxima** en vez de la media.

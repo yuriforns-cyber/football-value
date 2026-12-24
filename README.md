@@ -4,6 +4,8 @@ Motor local de detección de valor en apuestas de fútbol. Dado un partido intro
 
 **Estado: las 6 fases (0-5) construidas.** `make ui` para decidir, `make daily` para el día a día, `make evaluate` para medir. Fase 2: el modelo no bate a la línea sharp (w = 0). Detalle en [docs/phases/](docs/phases/) y [docs/runbook.md](docs/runbook.md).
 
+Además, opcionales: escáner de cuotas de Winamax con avisos ([ADR 0011](docs/adr/0011-scanner-winamax.md)), cálculo en directo ([ADR 0010](docs/adr/0010-inplay-price.md)), tenis ([ADR 0012](docs/adr/0012-tennis.md)) y acceso con usuario. Ninguno apuesta.
+
 ## Requisitos
 
 - Python ≥ 3.11
@@ -49,6 +51,9 @@ footvalue/
   valuation/                # Fase 3: EV, stake, libro, riesgo, motor
   ui/                       # Fase 4: service.py (lógica) + app.py (Streamlit)
   evaluation/               # Fase 5: liquidación, CLV, métricas, drift, challenger
+  scan/                     # escáner: cuotas de Winamax por OddsPapi, emparejar, valorar
+  tennis/                   # tenis: lectura de ficheros y modelo de ganador
+  alerts.py, access.py      # avisos (app y Telegram) y acceso con usuario
 data/raw/<fuente>/<fecha>/  # crudo inmutable + .meta.json (Fase 1)
 data/manual/<fuente>/       # fallback manual por CSV (mismo parser)
 reports/                    # informes (ingest_coverage.csv)

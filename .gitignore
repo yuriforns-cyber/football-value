@@ -25,3 +25,7 @@ reports/*
 data/backups/
 data/*.pre-restore-*
 data/models/
+
+# Acceso con usuario y cuotas del proveedor (locales)
+data/access.*
+data/providers/

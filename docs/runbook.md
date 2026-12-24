@@ -34,6 +34,12 @@ y añade (ajusta la ruta):
 | `Recalibración ignorada: es del modelo…` | `model.version` cambió después del último backtest | `make backtest`. Mientras tanto se usa el precio del modelo sin corregir. |
 | Drift en el informe de evaluación | La temporada se aleja del histórico | No es un error. Precaución en ese mercado y liga; revisa si es real o cambio de fuente; reentrena (`make backtest`). |
 | Decisión que nunca se liquida | Fecha del partido distinta de la de la fuente (duplicado) | Liquida a mano en Historial y anota la fecha correcta para la próxima vez. |
+| Aviso «El escáner no ha podido terminar» con `HTTP 401` o `403` | Clave mal copiada o casa fuera de tu plan | `make scan-setup`. |
+| `agotadas las … peticiones del mes` | Cuota mensual gastada | Espera al día 1 o alarga `scanner.interval_minutes`. |
+| `nombres dudosos, no se valora` | El proveedor llama a un equipo de otra forma | `make review`: confirma el equipo y la próxima pasada ya lo valora. |
+| `el torneo … es «…», y se esperaba «…»` | El número de la liga no es el correcto | `make scan-setup` enseña los del país; corrígelo en `sources.oddspapi.tournaments`. |
+| `formato inesperado` en el escáner | El proveedor no responde como dice su documentación | No se valora nada. La respuesta de cuotas queda en `data/providers/oddspapi/raw`. |
+| Has olvidado la contraseña de la app | — | Borra `data/access.json` y crea otra. No se pierde ningún dato. |
 | Stop o kill switch activo | Regla de riesgo | `make risk-status`. El kill switch solo se quita con `make unkill REASON="..."`. |
 
 ## Copias

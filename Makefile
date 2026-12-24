@@ -19,7 +19,7 @@ PIP    := $(PY) -m pip
 .PHONY: help setup check-python venv install env check-config init-db test clean \
         ingest ingest-reparse coverage review api-football-leagues health backup restore backtest \
         calibrate-value quote kill unkill account risk-status ui \
-        evaluate challenger book-closing daily
+        evaluate challenger book-closing daily scan scan-loop scan-setup inplay-backtest tennis
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -106,6 +106,21 @@ book-closing: ## Cuota de cierre de tu casa para una decisión (ARGS="<id> <cuot
 
 daily: ## Tarea diaria con reintentos: ingesta, liquidación, informe, salud y copia
 	$(PY) -m footvalue daily
+
+scan: ## Escáner, una pasada: cuotas de Winamax contra la referencia (papel y avisos; nunca apuesta)
+	$(PY) -m footvalue scan
+
+scan-loop: ## Escáner que se repite solo hasta que lo pares con Ctrl+C
+	$(PY) -m footvalue scan --loop
+
+scan-setup: ## Comprueba tu clave de OddsPapi, las ligas y los mercados
+	$(PY) -m footvalue scan-setup
+
+inplay-backtest: ## Ajusta y mide el cálculo en directo (al descanso)
+	$(PY) -m footvalue inplay-backtest
+
+tennis: ## Lee tus ficheros de data/manual/tennis, ajusta el modelo de tenis y lo mide
+	$(PY) -m footvalue tennis
 
 test: ## Ejecuta los tests
 	$(PY) -m pytest

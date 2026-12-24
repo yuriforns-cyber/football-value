@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
+from footvalue import alerts
 from footvalue.db.connection import connect
 from footvalue.db.migrate import migrate
 from footvalue.evaluation import paper
@@ -26,7 +27,7 @@ from footvalue.models.production import fit_league
 from footvalue.ops.runs import register_run
 from footvalue.schemas.enums import MarketId
 from footvalue.settings import config_version, get_secret, load_config
-from footvalue.ui import radar
+from footvalue.ui import extra, radar
 from footvalue.ui import service as svc
 from footvalue.valuation.calibration import load_calibration
 from footvalue.valuation.ledger import ledger_state
@@ -38,6 +39,7 @@ SEMAPHORE = {"verde": "🟢", "ámbar": "🟠", "rojo": "🔴"}
 MARKET_LABEL = {"match_odds_1x2": "1X2", "total_goals": "Goles O/U",
                 "total_cards": "Tarjetas", "total_corners": "Córners"}
 SEL_LABEL = {"home": "Local", "draw": "Empate", "away": "Visitante", "over": "Más", "under": "Menos"}
+EXTRA_PAGES = ("En directo", "Tenis", "Escáner", "Avisos", "Acceso")
 WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
 
@@ -635,14 +637,44 @@ def page_risk(config, run_id):
         conn.close()
 
 
+def _alert_badge():
+    conn = _conn()
+    try:
+        n = alerts.unseen(conn, utc_now())
+    finally:
+        conn.close()
+    if n:
+        st.sidebar.warning(f"{n} aviso(s) sin ver: página «Avisos»")
+
+
+def _page_extra(config, run_id, page):
+    conn = _conn()
+    try:
+        if page == "En directo":
+            extra.page_live(config, conn, lambda: _fixtures(config_version(config)))
+        elif page == "Escáner":
+            def models_for(league: str):
+                return _models(league, date.today() + timedelta(days=1), config_version(config),
+                               str(config.database.path), _data_stamp())
+
+            extra.page_scanner(config, conn, run_id, models_for, MARKET_LABEL, SEL_LABEL)
+        else:
+            extra.page_alerts(config, conn)
+    finally:
+        conn.close()
+
+
 def main():
     st.set_page_config(page_title="footvalue", page_icon="⚽", layout="wide")
     config, run_id = _config()
+    if not extra.gate(config):
+        return
     st.sidebar.title("footvalue")
     page = st.sidebar.radio("Página", ["Ficha de partido", "Radar", "Señales en papel", "Historial",
-                                       "Evaluación", "Riesgo"])
+                                       "Evaluación", "Riesgo", *EXTRA_PAGES])
     st.sidebar.caption(f"Modelo {config.model.version} · config {config_version(config)[:8]} · "
                        f"run {run_id}")
+    _alert_badge()
     if page == "Ficha de partido":
         page_sheet(config, run_id)
     elif page == "Radar":
@@ -653,8 +685,14 @@ def main():
         page_history(config)
     elif page == "Evaluación":
         page_evaluation(config, run_id)
-    else:
+    elif page == "Riesgo":
         page_risk(config, run_id)
+    elif page == "Acceso":
+        extra.page_access(config)
+    elif page == "Tenis":
+        extra.page_tennis(config)
+    else:
+        _page_extra(config, run_id, page)
 
 
 main()
