@@ -14,5 +14,5 @@ Cada ADR recoge la decisión, la alternativa descartada, el motivo y la evidenci
 | [0008](0008-cards-winamax-rule.md) | Tarjetas con la regla de Winamax (roja = 2, doble amarilla = 3) y corrección británica pendiente de medir | Aceptada |
 | [0009](0009-cards-corners-recalibration.md) | Tarjetas y córners recalibrados con la frecuencia reciente de la liga | Aceptada (2026-12-24); confirmar con partidos nuevos |
 | [0010](0010-inplay-price.md) | Directo: cálculo informativo desde las cuotas previas, medido solo al descanso, sin señales | Aceptada (2026-12-25) |
-| [0011](0011-scanner-winamax.md) | Escáner con cuotas de Winamax por OddsPapi y Pinnacle simultánea; nunca apuesta | Aceptada (2026-12-25); sin probar con una clave real |
+| [0011](0011-scanner-winamax.md) | Escáner con cuotas de Winamax por OddsPapi y Pinnacle simultánea; nunca apuesta | Aceptada; comprobada con cuotas reales (2026-12-25) |
 | [0012](0012-tennis.md) | Tenis: Elo por superficie, que solo entra en el precio si mejora al mercado | Aceptada (2026-12-25); sin medir con datos reales |

@@ -301,7 +301,7 @@ sources:
     # `make scan-setup` comprueba estos números y te enseña los de otras ligas.
     tournaments:
       SP1: {id: 8,  name: LaLiga,         category: spain}    # de la documentación del proveedor
-      E0:  {id: 17, name: Premier League, category: england}  # SUPUESTO: sin comprobar
+      E0:  {id: 17, name: Premier League, category: england}  # comprobado con scan-setup (2026-12-25)
     bookmakers: {winamax: winamax.es}
     reference: pinnacle
 
@@ -367,10 +367,10 @@ ops:
   daily_retries: 2
   daily_retry_wait_seconds: 300
 
-# Escáner automático (make scan). Apagado: necesita tu clave de OddsPapi en .env.
+# Escáner automático (make scan). Necesita tu clave de OddsPapi en .env: sin ella no hace nada.
 # Nunca apuesta: guarda señales en papel y crea avisos.
 scanner:
-  enabled: false
+  enabled: true
   bookmaker: winamax
   leagues: [SP1, E0]                # hasta 5 ligas cuestan lo mismo: 2 peticiones por pasada
   # Solo mercados con referencia. Tarjetas y córners, fuera: no está comprobado que

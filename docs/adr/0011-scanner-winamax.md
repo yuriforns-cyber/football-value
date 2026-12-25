@@ -15,12 +15,12 @@
 
 **Descartado.** Leer la web de Winamax con un programa, y apostar automáticamente.
 
-**Sin verificar** (no hay clave con la que probar; las pruebas usan respuestas simuladas según la documentación, leída el 2026-12-25):
-- que el plan gratuito (250 peticiones al mes según su web) incluya `winamax.es` y Pinnacle;
-- el número de torneo de la Premier (17); el de LaLiga (8) sale en su documentación;
-- el formato exacto de la respuesta por torneos;
-- que las condiciones del proveedor permitan guardar cuotas: no lo mencionan.
+**Comprobado con una clave gratuita (2026-12-25).** El plan incluye `winamax.es` y `pinnacle`, con 250 peticiones al mes. Los torneos 8 (LaLiga) y 17 (Premier) son correctos. La primera pasada, sobre una copia de la base, reconoció 7 de 8 partidos y valoró 35 cuotas, ninguna con señal; el octavo quedó en revisión por los nombres.
 
-`make scan-setup` comprueba los dos primeros puntos y los mercados. Si algo no coincide, el escáner se para en vez de adivinar.
+**Sin verificar.**
+- Que la cuota recibida sea la que enseña Winamax en ese instante: el proveedor da la hora del último cambio que vio, no la de la casa.
+- Que sus condiciones permitan guardar cuotas: no lo mencionan.
+
+Si algo deja de coincidir, el escáner se para en vez de adivinar.
 
 **Señal no es beneficio.** La ventaja frente a Winamax no está demostrada: el papel sirve para averiguarlo.

@@ -183,7 +183,7 @@ Lee las cuotas de Winamax, las compara con Pinnacle en ese momento y guarda las 
    ```bash
    make scan-setup
    ```
-4. En `config.yaml`, apartado `scanner`, cambia `enabled: false` por `enabled: true`.
+4. Comprueba que en `config.yaml`, apartado `scanner`, pone `enabled: true`.
 5. Déjalo funcionando en una ventana abierta (se para con Ctrl+C):
    ```bash
    make scan-loop
