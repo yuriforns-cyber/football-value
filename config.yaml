@@ -302,6 +302,21 @@ sources:
     tournaments:
       SP1: {id: 8,  name: LaLiga,         category: spain}    # de la documentación del proveedor
       E0:  {id: 17, name: Premier League, category: england}  # comprobado con scan-setup (2026-12-25)
+      # Los siguientes, leídos del catálogo del proveedor el 2026-12-25.
+      I1:  {id: 23, name: Serie A,        category: italy}
+      D1:  {id: 35, name: Bundesliga,     category: germany}
+      F1:  {id: 34, name: Ligue 1,        category: france}
+      SP2: {id: 54, name: LaLiga 2,       category: spain}
+      E1:  {id: 18, name: Championship,   category: england}
+      P1:  {id: 238, name: Liga Portugal, category: portugal}
+      N1:  {id: 37, name: Eredivisie,     category: netherlands}
+      B1:  {id: 38, name: Pro League,     category: belgium}
+      T1:  {id: 52, name: Super Lig,      category: turkiye}
+      I2:  {id: 53, name: Serie B,        category: italy}
+      D2:  {id: 44, name: 2. Bundesliga,  category: germany}
+      F2:  {id: 182, name: Ligue 2,       category: france}
+      SC0: {id: 36, name: Premiership,    category: scotland}
+      G1:  {id: 185, name: Super League,  category: greece}
     bookmakers: {winamax: winamax.es}
     reference: pinnacle
 
@@ -372,7 +387,10 @@ ops:
 scanner:
   enabled: true
   bookmaker: winamax
-  leagues: [SP1, E0]                # hasta 5 ligas cuestan lo mismo: 2 peticiones por pasada
+  # Por orden de preferencia. Cada pasada lee las 5 primeras QUE TENGAN partidos cerca y
+  # gasta 2 peticiones. Con max_groups_per_scan: 2 leería 10 y gastaría el doble.
+  leagues: [SP1, E0, I1, D1, F1, SP2, E1, P1, N1, B1, T1, I2, D2, F2, SC0, G1]
+  max_groups_per_scan: 1
   # Solo mercados con referencia. Tarjetas y córners, fuera: no está comprobado que
   # las reglas del intermediario coincidan con las de Winamax.
   markets: {match_odds_1x2: 1x2, total_goals: totals}
@@ -381,6 +399,23 @@ scanner:
   kickoff_tolerance_minutes: 15     # si la hora no cuadra, el partido no se valora
   max_reference_gap_minutes: 10     # entre leer Winamax y leer la referencia
   max_plausible_ev: 0.15            # por encima se marca como sospechoso y no da señal
+  # Mercados derivados del marcador (ADR 0014). Señales SOLO en papel y sin importe, y solo
+  # en las líneas que aprueban `make validate-markets`.
+  extra_markets:
+    enabled: true
+    types:
+      goals_lines: totals
+      home_goals: teamtotals-team1
+      away_goals: teamtotals-team2
+      asian_handicap: spreads
+      both_teams_score: bothteamsscore
+      double_chance: doublechance
+      draw_no_bet: drawnobet
+    informative: {total_corners: totals-corners, total_cards: totals-bookings}
+    exam_from: "2024-2025"
+    ev_threshold: 0.03              # sobre el EV ya encogido (a la mitad, por falta de datos)
+    min_odds: 1.4
+    max_odds: 4.0
 
 alerts:
   telegram:                         # opcional: tu propio bot, con sus datos en .env

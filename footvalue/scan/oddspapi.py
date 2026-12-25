@@ -26,6 +26,7 @@ import requests
 from footvalue.ingest.clock import Clock, iso, parse_iso, utc_now
 from footvalue.ingest.http import FetchError, HttpClient, RateLimiter
 from footvalue.ingest.parsers.base import ParseError
+from footvalue.models import derived
 from footvalue.schemas.config import OddsPapiConfig
 
 log = logging.getLogger(__name__)
@@ -34,6 +35,8 @@ SOURCE = "oddspapi"
 SOCCER = 10
 FREE_ENDPOINTS = frozenset({"account"})  # no gastan cuota, según su documentación
 OUTCOMES = {"1": "home", "x": "draw", "2": "away", "over": "over", "under": "under"}
+EXTRA_OUTCOMES = OUTCOMES | {"yes": "yes", "no": "no", "1x": "home_draw", "x1": "home_draw",
+                             "12": "home_away", "2x": "draw_away", "x2": "draw_away"}
 
 
 class QuotaExceeded(RuntimeError):
@@ -186,6 +189,29 @@ class OddsPapi:
             for market_id, outcomes in hits:
                 out[market_id] = (market, line, outcomes)
         return out
+
+    def extra_markets(self, types: dict[str, str], informative: dict[str, str]) -> dict[str, tuple]:
+        """Como `markets`, para los mercados derivados: todas sus líneas enteras y medias."""
+        wanted = types | informative
+        found: dict[tuple, list] = {}
+        for r in self._cached("markets", list):
+            if r.get("sportId") != SOCCER or r.get("playerProp") or r.get("period") != "fulltime":
+                continue
+            for market, kind in wanted.items():
+                if r.get("marketType") != kind:
+                    continue
+                spec = derived.MARKETS.get(market)
+                sels = spec.selections if spec else ("over", "under")
+                line = float(r.get("handicap") or 0) if spec is None or spec.lined else None
+                if line is not None and (not derived.valid_line(line)
+                                         or (market, line) == ("goals_lines", 2.5)):
+                    continue  # el más/menos de 2,5 es del escáner principal
+                outcomes = {str(o["outcomeId"]): EXTRA_OUTCOMES.get(str(o["outcomeName"]).strip().lower())
+                            for o in r.get("outcomes", [])}
+                if set(outcomes.values()) == set(sels) and len(outcomes) == len(sels):
+                    found.setdefault((market, line), []).append((str(r["marketId"]), outcomes))
+        # Dos mercados con la misma descripción: no se elige a ciegas, se deja fuera.
+        return {hits[0][0]: (*key, hits[0][1]) for key, hits in found.items() if len(hits) == 1}
 
     # -------------------------------------------------------------- cuotas
     def odds(self, slug: str, tournament_ids: list[int], markets: dict[str, tuple]

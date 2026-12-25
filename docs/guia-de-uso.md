@@ -204,6 +204,17 @@ Con el plan gratuito salen unas 4 pasadas al día, así que verás algunas seña
 
 **Avisos en Telegram** (opcional): crea tu bot con BotFather, pon `TELEGRAM_BOT_TOKEN=` y `TELEGRAM_CHAT_ID=` en `.env` y activa `alerts.telegram.enabled`.
 
+### Página «Oportunidades»
+
+Es la que tienes que mirar cada día si usas el escáner. Enseña lo que encontró en Winamax o te dice que no hay nada, que es lo normal.
+
+1. Deja funcionando `make scan-loop`, o pulsa **Escanear ahora** en la página **Escáner**.
+2. Abre **Oportunidades**. Para cada apuesta verás la cuota de Winamax, la cuota justa, la diferencia de probabilidad, el EV y la fiabilidad.
+3. En **Analizar un partido** tienes todas sus cuotas, la forma de los equipos, los enfrentamientos, el descanso y el árbitro.
+4. Antes de apostar, comprueba en Winamax que la cuota sigue siendo la misma o mayor, y mira tú las bajas: la app no tiene datos de lesiones ni de alineaciones.
+
+Los mercados nuevos (hándicap, ambos marcan, goles por equipo...) se guardan **solo en papel**: el cálculo está comprobado, pero no que se gane dinero. Los que ponen «solo orientativo» no son recomendaciones. Una vez al mes, `make validate-markets` vuelve a comprobar los cálculos.
+
 ### En directo
 
 Una vez, `make inplay-backtest`. Después, en la página **En directo**, escribe las cuotas de antes del partido, el minuto y el marcador. Es información: no da señales, y solo está comprobado al descanso.

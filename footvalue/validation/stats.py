@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.special import expit
 from scipy.stats import norm
 
 from footvalue.evaluation.metrics import max_drawdown
@@ -123,6 +124,30 @@ def grouped(bets: pd.DataFrame, by: str | list[str], config: AppConfig) -> list[
 
 
 # ------------------------------------------------------------------ calibración
+def logit_fit(p: np.ndarray, y: np.ndarray) -> tuple[float, float]:
+    """(a, b) que mejor ajustan logit(P(y = 1)) = a + b · logit(p)."""
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    X = np.column_stack([np.ones(len(p)), np.log(p / (1 - p))])
+
+    def loglik(b: np.ndarray) -> float:
+        eta = X @ b
+        return float((y * eta - np.logaddexp(0, eta)).sum())
+
+    beta = np.array([0.0, 1.0])
+    for _ in range(50):
+        mu = expit(X @ beta)
+        hess = X.T @ (X * (mu * (1 - mu))[:, None])
+        step = np.linalg.solve(hess, X.T @ (y - mu))
+        now = loglik(beta)
+        # Con probabilidades muy malas el paso completo se pasa de largo: se acorta.
+        while np.abs(step).max() > 1e-10 and loglik(beta + step) < now:
+            step = step / 2
+        beta = beta + step
+        if np.abs(step).max() < 1e-10:
+            break
+    return float(beta[0]), float(beta[1])
+
+
 def calibration(p: np.ndarray, y: np.ndarray, clusters: np.ndarray, bins: int, level: float) -> dict:
     """Desvío medio, ECE y pendiente de calibración (logit), con errores por partido.
 
@@ -141,15 +166,8 @@ def calibration(p: np.ndarray, y: np.ndarray, clusters: np.ndarray, bins: int, l
     mean_p = np.bincount(which, weights=p, minlength=bins)[ok] / count[ok]
     freq = np.bincount(which, weights=y, minlength=bins)[ok] / count[ok]
     X = np.column_stack([np.ones(len(p)), np.log(p / (1 - p))])
-    beta = np.array([0.0, 1.0])
-    for _ in range(50):
-        mu = 1 / (1 + np.exp(-X @ beta))
-        hess = X.T @ (X * (mu * (1 - mu))[:, None])
-        step = np.linalg.solve(hess, X.T @ (y - mu))
-        beta = beta + step
-        if np.abs(step).max() < 1e-10:
-            break
-    mu = 1 / (1 + np.exp(-X @ beta))
+    beta = np.array(logit_fit(p, y))
+    mu = expit(X @ beta)
     score = X * (y - mu)[:, None]
     per = np.column_stack([np.bincount(idx, weights=score[:, j]) for j in (0, 1)])
     inv = np.linalg.inv(X.T @ (X * (mu * (1 - mu))[:, None]))

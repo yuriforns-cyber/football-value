@@ -22,11 +22,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Las señales guardan deporte, cuota justa, muestra y estadísticas usadas, y se pueden cerrar como aplazadas (también solas) o canceladas.
 - `make scan-loop` descarga resultados cuando hay señales pendientes de partidos ya jugados, y las liquida.
 - Migración `0008_validation`.
+- Página «Oportunidades»: las cuotas que pasan todos los filtros, o que no hay ninguna, y el análisis de cada partido (forma, casa/fuera, enfrentamientos, descanso y árbitro).
+- El escáner valora también otras líneas de goles, goles por equipo, hándicap asiático, ambos marcan, doble oportunidad y empate no válido, y compara córners y tarjetas a título informativo (ADR 0014). Señales solo en papel y sin importe.
+- `make validate-markets`: comprueba esos cálculos con partidos pasados. Sin aprobar, un mercado no da señales.
+- El escáner cubre las 16 ligas: en cada pasada, las 5 primeras de la lista con partidos cerca, por las mismas 2 peticiones.
+- Migración `0009_extra_markets`.
+- El escáner reconoce un partido cuando los dos nombres son el nuestro con apellido («Derby» y «Derby County»), con la misma liga y hora. Los apodos siguen yendo a `make review`.
 
 ### Cambiado
 - `model.version` pasa a 0.2.0. El modelo de conteo y su fichero dorado no cambian.
 
 ### Corregido
+- El ajuste de calibración fallaba con probabilidades muy malas en vez de suspenderlas.
 - «Concluyente» exige ahora, además de 500 apuestas, que el margen no incluya el cero.
 - La base impide cambiar cualquier dato de una señal ya detectada; antes solo protegía parte.
 - 13 pruebas dependían de `data/models`, que es local, y fallaban en un clon nuevo. Ahora usan una calibración fija en `tests/fixtures/models`.

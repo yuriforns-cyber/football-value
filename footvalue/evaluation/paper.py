@@ -32,9 +32,12 @@ from footvalue.settings import config_version
 
 if TYPE_CHECKING:
     from footvalue.models.production import LeagueModels
+    from footvalue.scan.extra import ExtraQuote
     from footvalue.ui.service import CandidateView, MatchInput
 
 log = logging.getLogger(__name__)
+
+TRIAL = "mercado en prueba: solo papel, sin importe"
 
 # Partido ya jugado que corresponde a la señal: mismos equipos y liga, con la fecha exacta o
 # la más cercana dentro de la tolerancia (aplazamientos de horas, fecha mal puesta por un día).
@@ -113,18 +116,14 @@ def features(cv: CandidateView) -> str:
                       ensure_ascii=False)
 
 
-def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueModels,
-                   match: MatchInput, candidates: list[CandidateView], *, bookmaker: str,
-                   now: datetime, run_id: str | None = None) -> RecordReport:
-    """Guarda las señales de valor de una ficha, todas o ninguna."""
-    signals = value_signals(candidates)
-    if not signals:
-        return RecordReport()
+def _open_match(conn: sqlite3.Connection, config: AppConfig, match: MatchInput, now: datetime
+                ) -> tuple[int | None, datetime | None, str | None]:
+    """(id de la competición, inicio, motivo para no guardar). Solo partidos sin empezar."""
     tz = ZoneInfo(config.risk.timezone)
     kickoff = (datetime.combine(match.match_date, match.kickoff_local, tz)
                if match.kickoff_local else None)
     if match.match_date < now.astimezone(tz).date() or (kickoff is not None and kickoff <= now):
-        return RecordReport(skipped="el partido ya ha empezado o su fecha ha pasado")
+        return None, kickoff, "el partido ya ha empezado o su fecha ha pasado"
     comp = conn.execute("SELECT competition_id FROM competitions WHERE code = ?",
                         (match.league,)).fetchone()
     if comp is None:
@@ -134,7 +133,20 @@ def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueMo
                     "m.away_team_id = ? AND s.home_goals_ft IS NOT NULL",
                     (comp["competition_id"], match.match_date.isoformat(), match.home_id,
                      match.away_id)).fetchone():
-        return RecordReport(skipped="el partido ya tiene resultado")
+        return None, kickoff, "el partido ya tiene resultado"
+    return comp["competition_id"], kickoff, None
+
+
+def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueModels,
+                   match: MatchInput, candidates: list[CandidateView], *, bookmaker: str,
+                   now: datetime, run_id: str | None = None) -> RecordReport:
+    """Guarda las señales de valor de una ficha, todas o ninguna."""
+    signals = value_signals(candidates)
+    if not signals:
+        return RecordReport()
+    comp_id, kickoff, skipped = _open_match(conn, config, match, now)
+    if skipped:
+        return RecordReport(skipped=skipped)
 
     saved = held = 0
     conn.execute("BEGIN")
@@ -144,7 +156,7 @@ def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueMo
             reason = None if a.signal else ("; ".join(b.reason for b in a.blocks)
                                             or (a.stake.reason if a.stake else "sin stake"))
             row = {
-                "competition_id": comp["competition_id"], "match_date": match.match_date.isoformat(),
+                "competition_id": comp_id, "match_date": match.match_date.isoformat(),
                 "kickoff_utc": iso(kickoff) if kickoff else None,
                 "home_team_id": match.home_id, "away_team_id": match.away_id,
                 "bookmaker": bookmaker, "market": cv.market, "selection": cv.selection,
@@ -157,17 +169,53 @@ def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueMo
                 "config_version": config_version(config), "dataset_hash": models.dataset_hash,
                 "run_id": run_id, "sport": "football", "fair_odds": 1 / cv.p_final,
                 "sample_size": cv.sample_size, "features_json": features(cv)}
-            cur = conn.execute(f"INSERT INTO paper_bets ({', '.join(row)}) VALUES "
-                               f"({', '.join('?' * len(row))}) ON CONFLICT DO NOTHING",
-                               tuple(row.values()))
-            saved += cur.rowcount
-            held += cur.rowcount if reason else 0
+            new = _insert(conn, row)
+            saved += new
+            held += new if reason else 0
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
         raise
     log.info("Papel: %d señales guardadas, %d ya existentes", saved, len(signals) - saved)
     return RecordReport(saved=saved, already=len(signals) - saved, held_back=held)
+
+
+def _insert(conn: sqlite3.Connection, row: dict) -> int:
+    return conn.execute(f"INSERT INTO paper_bets ({', '.join(row)}) VALUES "
+                        f"({', '.join('?' * len(row))}) ON CONFLICT DO NOTHING",
+                        tuple(row.values())).rowcount
+
+
+def live_signals(conn: sqlite3.Connection, match: MatchInput, bookmaker: str) -> set[tuple]:
+    """(mercado, selección, línea) de las señales no anuladas de un partido."""
+    return {(r["market"], r["selection"], r["line"]) for r in conn.execute(
+        "SELECT market, selection, line FROM paper_bets JOIN competitions USING (competition_id) WHERE "
+        "code = ? AND match_date = ? AND home_team_id = ? AND away_team_id = ? AND bookmaker = ? AND "
+        "(outcome IS NULL OR outcome <> 'void')", (match.league, match.match_date.isoformat(),
+                                                   match.home_id, match.away_id, bookmaker))}
+
+
+def record_extra(conn: sqlite3.Connection, config: AppConfig, models: LeagueModels, match: MatchInput,
+                 q: ExtraQuote, *, bookmaker: str, now: datetime, run_id: str | None = None) -> RecordReport:
+    """Guarda la señal de un mercado derivado: siempre sin importe, porque está en prueba."""
+    comp_id, kickoff, skipped = _open_match(conn, config, match, now)
+    if skipped:
+        return RecordReport(skipped=skipped)
+    sample = min(models.team_matches.get(match.home_id, 0), models.team_matches.get(match.away_id, 0))
+    saved = _insert(conn, {
+        "competition_id": comp_id, "match_date": match.match_date.isoformat(),
+        "kickoff_utc": iso(kickoff) if kickoff else None, "home_team_id": match.home_id,
+        "away_team_id": match.away_id, "bookmaker": bookmaker, "market": q.market,
+        "selection": q.selection, "line": q.line, "odds": q.odds,
+        "reference_json": json.dumps(q.reference) if q.reference else None, "p_model": q.p_model,
+        "p_sharp": q.p_sharp, "p_final": q.p_final, "ev": q.ev, "ev_shrunk": q.ev_shrunk,
+        "threshold": config.scanner.extra_markets.ev_threshold, "semaphore": "ámbar",
+        "stake_suggested": 0.0, "held_back": TRIAL, "detected_at": iso(now),
+        "model_version": config.model.version, "config_version": config_version(config),
+        "dataset_hash": models.dataset_hash, "run_id": run_id, "sport": "football",
+        "fair_odds": 1 / q.p_final, "sample_size": sample,
+        "features_json": json.dumps({"p_cruzada": q.p_cross, "p_modelo": q.p_model}, ensure_ascii=False)})
+    return RecordReport(saved=saved, already=1 - saved, held_back=saved)
 
 
 def _bets(conn: sqlite3.Connection, config: AppConfig) -> pd.DataFrame:
@@ -238,7 +286,9 @@ def settle_paper(conn: sqlite3.Connection, config: AppConfig, now: datetime) -> 
                            "league": bet.league})
         outcome, why = outcome_for(row, config)
         if outcome is not None:
-            rep.settled += _close(conn, bet.paper_id, outcome, "auto", None, now)
+            push = outcome == "void"  # hándicap o línea entera que cae justa: se devuelve
+            rep.settled += _close(conn, bet.paper_id, outcome, "auto", why if push else None, now,
+                                  "other" if push else None)
         elif is_manual(why):
             rep.manual_needed += 1
         else:

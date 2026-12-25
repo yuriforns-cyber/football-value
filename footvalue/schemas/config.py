@@ -19,6 +19,11 @@ from footvalue.schemas.enums import (
 _SEASON_RE = re.compile(r"^(\d{4})-(\d{4})$")
 
 
+# Los define footvalue/models/derived.py; aquí solo los nombres, para no importar los modelos.
+EXTRA_MARKETS = frozenset({"goals_lines", "home_goals", "away_goals", "asian_handicap",
+                           "both_teams_score", "double_chance", "draw_no_bet"})
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -443,16 +448,40 @@ class OpsConfig(StrictModel):
     daily_retry_wait_seconds: float = Field(ge=0)
 
 
+class ExtraMarketsConfig(StrictModel):
+    """Mercados derivados del marcador (ADR 0014): solo en papel, sin dinero."""
+
+    enabled: bool
+    types: dict[str, str]            # mercado -> tipo de mercado en el proveedor
+    informative: dict[MarketId, str]  # se comparan con la referencia, pero nunca dan señal
+    exam_from: str                   # temporadas desde las que se examina el cálculo
+    ev_threshold: float = Field(ge=0, le=0.5)
+    min_odds: float = Field(gt=1)
+    max_odds: float = Field(gt=1)
+
+    @model_validator(mode="after")
+    def _known(self) -> ExtraMarketsConfig:
+        if not set(self.types) <= EXTRA_MARKETS:
+            raise ValueError(f"extra_markets.types solo admite {', '.join(sorted(EXTRA_MARKETS))}")
+        if not set(self.informative) <= {MarketId.TOTAL_CARDS, MarketId.TOTAL_CORNERS}:
+            raise ValueError("extra_markets.informative solo admite total_cards y total_corners")
+        if self.min_odds >= self.max_odds:
+            raise ValueError("extra_markets: min_odds debe ser menor que max_odds")
+        return self
+
+
 class ScannerConfig(StrictModel):
     enabled: bool
     bookmaker: str
-    leagues: list[str]
+    leagues: list[str]               # por orden de preferencia
+    max_groups_per_scan: int = Field(ge=1)  # peticiones por pasada = 2 × grupos
     markets: dict[MarketId, str]     # mercado -> nombre del tipo de mercado en el proveedor
     horizon_hours: float = Field(gt=0)
     interval_minutes: int = Field(ge=5)
     kickoff_tolerance_minutes: int = Field(ge=0, le=180)
     max_reference_gap_minutes: float = Field(gt=0)
     max_plausible_ev: float = Field(gt=0, le=1)
+    extra_markets: ExtraMarketsConfig
 
     @model_validator(mode="after")
     def _only_markets_with_reference(self) -> ScannerConfig:
@@ -552,6 +581,10 @@ class AppConfig(StrictModel):
             raise ValueError("validation.test_from debe ser una temporada de seasons")
         if set(self.validation.houses) & set(self.sources.football_data.odds_columns):
             raise ValueError("validation.houses no puede repetir una casa de odds_columns")
+        if self.scanner.extra_markets.exam_from not in self.seasons.as_list() \
+                or self.scanner.extra_markets.exam_from <= self.validation.test_from:
+            raise ValueError("scanner.extra_markets.exam_from debe ser una temporada de seasons "
+                             "posterior a validation.test_from")
         if self.scanner.bookmaker not in {b.id for b in self.bookmakers.operating}:
             raise ValueError("scanner.bookmaker debe ser una casa de bookmakers.operating")
         if self.scanner.bookmaker not in self.sources.oddspapi.bookmakers:

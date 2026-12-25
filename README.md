@@ -4,7 +4,7 @@ Motor local de detección de valor en apuestas de fútbol. Dado un partido intro
 
 **Estado: las 6 fases (0-5) construidas.** `make ui` para decidir, `make daily` para el día a día, `make evaluate` para medir. Fase 2: el modelo no bate a la línea sharp (w = 0). Detalle en [docs/phases/](docs/phases/) y [docs/runbook.md](docs/runbook.md).
 
-Además, opcionales: escáner de cuotas de Winamax con avisos ([ADR 0011](docs/adr/0011-scanner-winamax.md)), cálculo en directo ([ADR 0010](docs/adr/0010-inplay-price.md)), tenis ([ADR 0012](docs/adr/0012-tennis.md)) y acceso con usuario. Ninguno apuesta.
+Además, opcionales: escáner de cuotas de Winamax con avisos ([ADR 0011](docs/adr/0011-scanner-winamax.md) y [ADR 0014](docs/adr/0014-extra-markets.md)), cálculo en directo ([ADR 0010](docs/adr/0010-inplay-price.md)), tenis ([ADR 0012](docs/adr/0012-tennis.md)) y acceso con usuario. Ninguno apuesta.
 
 Para saber si las señales funcionan: `make validate` y la página «Validación» ([ADR 0013](docs/adr/0013-validation.md)). Hoy ninguna combinación está demostrada como rentable.
 

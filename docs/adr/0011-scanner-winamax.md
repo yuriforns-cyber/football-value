@@ -7,7 +7,7 @@
 - **Intermediario.** No se conoce una API pública de Winamax y no se lee su web con programas. OddsPapi documenta la casa `winamax.es`.
 - **Referencia: Pinnacle, leída en la misma pasada.** La media de football-data (ADR 0003) se publica unas pocas veces por semana: compararla con una cuota de ahora crearía valor falso. Sin referencia completa y simultánea, la cuota no se valora.
 - **Solo 1X2 y goles.** En tarjetas y córners no está comprobado que el proveedor cuente igual que Winamax (ADR 0008), y no hay referencia (ADR 0005).
-- **Emparejar.** Liga, hora y los dos equipos tienen que coincidir con un partido del Radar. Si hay duda, el nombre va a `make review` y no se valora.
+- **Emparejar.** Liga, hora y los dos equipos tienen que coincidir con un partido del Radar. Basta un nombre casi idéntico y otro parecido, o que los dos sean el nuestro con apellido. Si hay duda, el nombre va a `make review` y no se valora.
 - **Filtros propios.** Precio sin hora: descartado. EV por encima de `scanner.max_plausible_ev`: sospechoso, descartado. Partido empezado: descartado.
 - **Se guarda todo.** `scan_evaluations` conserva también lo descartado, con su motivo, para poder juzgar el umbral.
 - **Cuota mensual.** Tope en `sources.oddspapi.monthly_request_limit`. Una pasada gasta 2 peticiones por cada 5 ligas; ligas, equipos y mercados se guardan 30 días. `scan-loop` alarga la espera si no va a llegar a fin de mes.

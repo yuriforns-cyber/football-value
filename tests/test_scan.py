@@ -142,6 +142,30 @@ def test_match_that_does_not_fit_is_ignored(scan, change):
     assert scan(Provider(VALUE, fixture=change)).evaluations == 0
 
 
+@pytest.mark.parametrize("home, away, accepted", [
+    ("Derby County", "Preston North End", True),        # los dos son nuestro nombre con apellido
+    ("Derby County", "Preston Athletic", True),
+    ("Derby County", "Queens Park Rangers", False),     # un apodo no se adivina
+    ("County Derby", "Preston North End", False),       # parecidos, pero no empiezan igual
+    ("Sheffield Wednesday", "Bristol City", False)])    # se parecen a otro partido de esa hora
+def test_two_long_names_are_enough_only_together(db, config, home, away, accepted):
+    from types import SimpleNamespace
+
+    from footvalue.ingest.entities import EntityResolver
+    from footvalue.scan import matching
+
+    ids = {n: db.execute("INSERT INTO teams (canonical_name, country, created_at) VALUES (?, 'x', 'x')",
+                         (n,)).lastrowid for n in ("Derby", "Preston", "Sheffield United", "Bristol Rvs")}
+    expected = [SimpleNamespace(home_id=ids[a], away_id=ids[b]) for a, b in
+                (("Sheffield United", "Bristol Rvs"), ("Derby", "Preston"))]
+    fx = SimpleNamespace(home_ref="71", away_ref="72", home=home, away=away)
+    resolver = EntityResolver(db, config.entity_matching, FixedClock(NOW))
+    found = matching.find(fx, expected, resolver, config)
+    assert found is (expected[1] if accepted else None)
+    status = {r["status"] for r in db.execute("SELECT status FROM entity_map WHERE source = 'oddspapi'")}
+    assert status == {"auto" if accepted else "pending_review"}
+
+
 def test_uncertain_team_goes_to_review(scan):
     rep = scan(Provider(VALUE, fixture={"participant2Id": 4}))
     assert rep.status == "partial" and rep.evaluations == 0 and "nombres dudosos" in rep.message()

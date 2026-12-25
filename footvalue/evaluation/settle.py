@@ -21,10 +21,13 @@ from datetime import datetime
 import pandas as pd
 
 from footvalue.ingest.clock import iso
+from footvalue.models import derived
 from footvalue.models.counts import card_points
 from footvalue.schemas.config import AppConfig
 
 log = logging.getLogger(__name__)
+
+PUSH = "devuelta: el resultado cayó justo en la línea"
 
 _PENDING_SQL = """
 SELECT d.decision_id, d.action, d.stake_suggested, mo.market, mo.selection, mo.line,
@@ -53,7 +56,7 @@ class SettleReport:
 
 
 def outcome_for(row: pd.Series, config: AppConfig) -> tuple[str | None, str]:
-    """('win'|'loss'|None, motivo). None = no se puede liquidar automáticamente."""
+    """('win'|'loss'|'void'|None, motivo). None = no se puede liquidar automáticamente."""
     market, sel, line = row["market"], row["selection"], row["line"]
     if pd.isna(row["hg"]) or pd.isna(row["ag"]):
         return None, "sin resultado del partido"
@@ -76,6 +79,11 @@ def outcome_for(row: pd.Series, config: AppConfig) -> tuple[str | None, str]:
         if pd.isna(row["hc"]) or pd.isna(row["ac"]):
             return None, "sin datos de córners"
         total = row["hc"] + row["ac"]
+    elif market in derived.MARKETS:
+        d = float(derived.margin(market, sel, None if pd.isna(line) else line, row["hg"], row["ag"]))
+        if d == 0:
+            return "void", PUSH
+        return ("win" if d > 0 else "loss"), market
     else:
         return None, f"mercado desconocido {market}"
     over = total > line

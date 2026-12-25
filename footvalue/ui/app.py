@@ -22,12 +22,13 @@ from footvalue.ingest.clock import utc_now
 from footvalue.ingest.http import FetchError, RequestsClient, build_user_agent
 from footvalue.ingest.parsers.base import ParseError
 from footvalue.logging_setup import setup_logging
+from footvalue.models import derived
 from footvalue.models.dataset import load_dataset
 from footvalue.models.production import fit_league
 from footvalue.ops.runs import register_run
 from footvalue.schemas.enums import MarketId
 from footvalue.settings import config_version, get_secret, load_config
-from footvalue.ui import extra, radar
+from footvalue.ui import extra, opportunities, radar
 from footvalue.ui import validation as validation_page
 from footvalue.ui import service as svc
 from footvalue.valuation.calibration import load_calibration
@@ -40,6 +41,7 @@ SEMAPHORE = {"verde": "🟢", "ámbar": "🟠", "rojo": "🔴"}
 MARKET_LABEL = {"match_odds_1x2": "1X2", "total_goals": "Goles O/U",
                 "total_cards": "Tarjetas", "total_corners": "Córners"}
 SEL_LABEL = {"home": "Local", "draw": "Empate", "away": "Visitante", "over": "Más", "under": "Menos"}
+PAPER_LABEL = MARKET_LABEL | {m: s.label for m, s in derived.MARKETS.items()}
 EXTRA_PAGES = ("En directo", "Tenis", "Escáner", "Avisos", "Acceso")
 WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
@@ -529,7 +531,7 @@ def page_paper(config):
                    "mercado el resultado NO es concluyente. Si el yield real queda muy por debajo del "
                    "EV previsto, el precio está exagerando el valor.")
         tables = paper.paper_performance(df, config)
-        for title, key, labels in (("Total", "global", {}), ("Por mercado", "por_mercado", MARKET_LABEL),
+        for title, key, labels in (("Total", "global", {}), ("Por mercado", "por_mercado", PAPER_LABEL),
                                    ("Por semáforo", "por_semaforo", {})):
             if key in tables:
                 st.subheader(title)
@@ -537,9 +539,10 @@ def page_paper(config):
         st.subheader("Listado")
         view = pd.DataFrame({
             "id": df["paper_id"], "partido": df["match_date"], "liga": df["league"],
-            "local": df["home"], "visitante": df["away"], "mercado": df["market"].map(MARKET_LABEL),
-            "selección": df["selection"].map(SEL_LABEL),
-            "línea": df["line"].map(lambda x: "" if pd.isna(x) else f"{x:g}"), "casa": df["bookmaker"],
+            "local": df["home"], "visitante": df["away"], "mercado": df["market"].map(opportunities.market_name),
+            "selección": [opportunities.bet_name(r.market, r.selection, r.line) for r in df.itertuples()],
+            "línea": ["" if pd.isna(r.line) or r.market in derived.MARKETS else f"{r.line:g}"
+                      for r in df.itertuples()], "casa": df["bookmaker"],
             "cuota": df["odds"], "cuota justa": (1 / df["p_final"]).round(3),
             "EV": df["ev"].map(_pct), "EV encogido": df["ev_shrunk"].map(_pct),
             "semáforo": df["semaphore"].map(lambda x: f"{SEMAPHORE[x]} {x}"),
@@ -549,14 +552,14 @@ def page_paper(config):
         st.dataframe(view, hide_index=True, width="stretch")
         st.download_button("Exportar señales (CSV)", view.to_csv(index=False).encode("utf-8-sig"),
                            file_name="senales_papel_footvalue.csv", mime="text/csv")
-        pending = df.loc[df["outcome"].isna(), ["paper_id", "home", "away", "market", "selection", "odds"]]
+        pending = df.loc[df["outcome"].isna(), ["paper_id", "home", "away", "market", "selection", "line", "odds"]]
         if pending.empty:
             return
         st.subheader("Anular o liquidar a mano")
         st.caption("Anula una señal si tecleaste mal la cuota, o marca si el partido se aplazó o canceló "
                    "(las tres quedan como nulas y no cuentan). No se borra: queda con tu motivo, y al recalcular la ficha se guarda la correcta.")
-        names = {r.paper_id: f"{r.paper_id} · {r.home} – {r.away} · {MARKET_LABEL[r.market]} "
-                             f"{SEL_LABEL[r.selection]} @ {r.odds:.2f}"
+        names = {r.paper_id: f"{r.paper_id} · {r.home} – {r.away} · "
+                             f"{opportunities.bet_name(r.market, r.selection, r.line)} @ {r.odds:.2f}"
                  for r in pending.itertuples(index=False)}
         c1, c2, c3 = st.columns([3, 1, 2])
         chosen = c1.selectbox("Señal pendiente", list(names), format_func=names.get)
@@ -652,14 +655,17 @@ def _alert_badge():
 def _page_extra(config, run_id, page):
     conn = _conn()
     try:
-        if page == "En directo":
+        if page == "Oportunidades":
+            opportunities.page(config, conn, opportunities.referee_lookup(
+                config, conn, lambda: _fixtures(config_version(config))))
+        elif page == "En directo":
             extra.page_live(config, conn, lambda: _fixtures(config_version(config)))
         elif page == "Escáner":
             def models_for(league: str):
                 return _models(league, date.today() + timedelta(days=1), config_version(config),
                                str(config.database.path), _data_stamp())
 
-            extra.page_scanner(config, conn, run_id, models_for, MARKET_LABEL, SEL_LABEL)
+            extra.page_scanner(config, conn, run_id, models_for)
         else:
             extra.page_alerts(config, conn)
     finally:
@@ -672,7 +678,7 @@ def main():
     if not extra.gate(config):
         return
     st.sidebar.title("footvalue")
-    page = st.sidebar.radio("Página", ["Ficha de partido", "Radar", "Señales en papel", "Historial",
+    page = st.sidebar.radio("Página", ["Ficha de partido", "Oportunidades", "Radar", "Señales en papel", "Historial",
                                        "Evaluación", "Validación", "Riesgo", *EXTRA_PAGES])
     st.sidebar.caption(f"Modelo {config.model.version} · config {config_version(config)[:8]} · "
                        f"run {run_id}")

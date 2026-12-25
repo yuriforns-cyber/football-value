@@ -548,6 +548,26 @@ def _refresh_results(config, conn) -> None:
     settle_paper(conn, config, now)
 
 
+def _cmd_validate_markets(args: argparse.Namespace) -> int:
+    """Mide con partidos pasados las probabilidades de los mercados derivados del marcador."""
+    from footvalue.ingest.clock import utc_now
+    from footvalue.validation import derived
+
+    config, conn = _open(args)
+    try:
+        doc = derived.run(conn, config, utc_now())
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        conn.close()
+    good = [k for k, c in doc["casos"].items() if c["apta"]]
+    print(f"{doc['partidos']} partidos. Apuestas con el cálculo comprobado: {len(good)} de {len(doc['casos'])}")
+    for key, c in doc["casos"].items():
+        print(f"  {key}: {'apta' if c['apta'] else 'NO apta: ' + c['motivo']}")
+    return 0
+
+
 def _cmd_validate(args: argparse.Namespace) -> int:
     from footvalue.ingest.clock import utc_now
     from footvalue.validation import history, report
@@ -745,6 +765,8 @@ def build_parser() -> argparse.ArgumentParser:
                    ).set_defaults(func=_cmd_scan_setup)
     sub.add_parser("validate", help="mide la rentabilidad histórica por casa, mercado y liga"
                    ).set_defaults(func=_cmd_validate)
+    sub.add_parser("validate-markets", help="comprueba los cálculos de los mercados derivados del marcador"
+                   ).set_defaults(func=_cmd_validate_markets)
     sub.add_parser("inplay-backtest", help="ajusta y mide el cálculo en directo (al descanso)"
                    ).set_defaults(func=_cmd_inplay_backtest)
     sub.add_parser("tennis", help="lee tus ficheros de tenis, ajusta el modelo y lo mide"

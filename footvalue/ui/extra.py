@@ -157,7 +157,9 @@ def page_alerts(config, conn) -> None:
 STATUS = {"ok": "Bien", "partial": "Incompleta", "error": "Fallida", "running": "En marcha"}
 
 
-def page_scanner(config, conn, run_id, models_for: Callable, market_label: dict, sel_label: dict) -> None:
+def page_scanner(config, conn, run_id, models_for: Callable) -> None:
+    from footvalue.ui.opportunities import bet_name, market_name
+
     st.header("Escáner")
     st.write("Lee las cuotas de Winamax, las compara con las de Pinnacle en el mismo momento y guarda las "
              "señales **en papel**. Nunca apuesta.")
@@ -176,7 +178,9 @@ def page_scanner(config, conn, run_id, models_for: Callable, market_label: dict,
     else:
         left = factory.make_provider(conn, config).budget.left()
         st.caption(f"Quedan {left} de {config.sources.oddspapi.monthly_request_limit} peticiones este mes. "
-                   f"Ligas: {', '.join(config.scanner.leagues)}.")
+                   f"Ligas, por orden de preferencia: {', '.join(config.scanner.leagues)}. Cada pasada lee las "
+                   f"{config.scanner.max_groups_per_scan * config.sources.oddspapi.tournaments_per_request} "
+                   "primeras que tengan partidos cerca.")
         if st.button("Escanear ahora", type="primary", disabled=left < runner.REQUESTS_PER_GROUP):
             with st.spinner("Leyendo cuotas…"):
                 try:
@@ -201,8 +205,8 @@ def page_scanner(config, conn, run_id, models_for: Callable, market_label: dict,
     if rows:
         st.subheader("Cuotas de la última pasada con datos")
         st.dataframe(pd.DataFrame([{
-            "Partido": f"{r['home']} – {r['away']}", "Mercado": market_label[r["market"]],
-            "Selección": sel_label[r["selection"]] + ("" if r["line"] is None else f" {r['line']:g}"),
+            "Partido": f"{r['home']} – {r['away']}", "Mercado": market_name(r["market"]),
+            "Selección": bet_name(r["market"], r["selection"], r["line"]),
             "Winamax": _es(r["odds"]), "Cuota justa": _es(1 / r["p_final"]),
             "Ventaja": f"{r['ev_shrunk']:+.1%}", "Resultado": r["discard_reason"] or "SEÑAL"} for r in rows]),
             hide_index=True, width="stretch")

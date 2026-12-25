@@ -38,6 +38,8 @@ y añade (ajusta la ruta):
 | `agotadas las … peticiones del mes` | Cuota mensual gastada | Espera al día 1 o alarga `scanner.interval_minutes`. |
 | `nombres dudosos, no se valora` | El proveedor llama a un equipo de otra forma | `make review`: confirma el equipo y la próxima pasada ya lo valora. |
 | `el torneo … es «…», y se esperaba «…»` | El número de la liga no es el correcto | `make scan-setup` enseña los del país; corrígelo en `sources.oddspapi.tournaments`. |
+| Todo sale como «solo orientativo: falta medir el cálculo» | Falta `data/models/extra_markets.json` | `make validate-markets` (menos de un minuto). |
+| `Ligas fuera de esta pasada` | Juegan más de 5 ligas en 48 h | Normal. Cambia el orden en `scanner.leagues`, o pon `max_groups_per_scan: 2` (gasta el doble). |
 | `formato inesperado` en el escáner | El proveedor no responde como dice su documentación | No se valora nada. La respuesta de cuotas queda en `data/providers/oddspapi/raw`. |
 | `No se puede validar: no hay ningún backtest completo` | Falta el backtest de todas las ligas | `make backtest` y después `make validate`. |
 | Señales «sin resultado» en Validación | Partido aplazado o cancelado, o la fuente va con retraso | `make daily`. Si sigue igual, márcala en «Señales en papel». |

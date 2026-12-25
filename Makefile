@@ -20,7 +20,7 @@ PIP    := $(PY) -m pip
         ingest ingest-reparse coverage review api-football-leagues health backup restore backtest \
         calibrate-value quote kill unkill account risk-status ui \
         evaluate challenger book-closing daily scan scan-loop scan-setup inplay-backtest tennis \
-        validate
+        validate validate-markets
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -119,6 +119,9 @@ scan-setup: ## Comprueba tu clave de OddsPapi, las ligas y los mercados
 
 validate: ## Mide la rentabilidad histórica por casa, mercado y liga (no descarga nada)
 	$(PY) -m footvalue validate
+
+validate-markets: ## Comprueba los cálculos de hándicap, ambos marcan, goles por equipo...
+	$(PY) -m footvalue validate-markets
 
 inplay-backtest: ## Ajusta y mide el cálculo en directo (al descanso)
 	$(PY) -m footvalue inplay-backtest

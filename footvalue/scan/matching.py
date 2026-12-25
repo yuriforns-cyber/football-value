@@ -1,8 +1,9 @@
 """Une cada partido del proveedor con el partido esperado (el del Radar).
 
 Un partido solo se acepta si coinciden liga, hora y los DOS equipos. Como un equipo no puede
-jugar dos partidos a la vez, basta un nombre muy claro y otro parecido. Si no, los nombres
-van a la cola de `make review` y el partido no se valora: mejor perderlo que confundirlo.
+jugar dos partidos a la vez, basta un nombre muy claro y otro parecido, o que los dos sean el
+nuestro con apellido («Derby» y «Derby County»). Si no, los nombres van a la cola de
+`make review` y el partido no se valora: mejor perderlo que confundirlo.
 """
 
 from __future__ import annotations
@@ -15,6 +16,9 @@ from footvalue.ingest.entities import RESOLVED, EntityResolver, external_key
 from footvalue.scan.oddspapi import SOURCE, ProviderFixture
 from footvalue.schemas.config import AppConfig
 from footvalue.ui.radar import RadarMatch
+
+# Letras mínimas para fiarse del comienzo de un nombre.
+MIN_PREFIX = 5
 
 
 def same_time(fx: ProviderFixture, match: RadarMatch, config: AppConfig) -> bool:
@@ -44,7 +48,9 @@ def find(fx: ProviderFixture, expected: list[RadarMatch], resolver: EntityResolv
     scored.sort(key=lambda s: (-s[0], -s[1]))
     low, high, best, pair = scored[0]
     clear = len(scored) == 1 or scored[1][0] < low
-    ok = clear and high >= cfg.auto_accept_score and low >= cfg.review_min_score
+    surnames = all(found is not None or _extends(resolver, name, team) for found, (_, name), team
+                   in zip(ids, teams, (best.home_id, best.away_id)))
+    ok = clear and low >= cfg.review_min_score and (high >= cfg.auto_accept_score or surnames)
     for found, (ref, name), team, score in zip(ids, teams, (best.home_id, best.away_id), pair):
         if found is None and (ok or score < cfg.auto_accept_score):
             resolver.record(source=SOURCE, entity_type="team", key=external_key(external_id=ref),
@@ -54,6 +60,14 @@ def find(fx: ProviderFixture, expected: list[RadarMatch], resolver: EntityResolv
     return best if ok else None
 
 
+def _names(resolver: EntityResolver, team_id: int) -> set[str]:
+    return resolver._names_by_id("team", "?", (team_id,)).get(team_id, set())
+
+
+def _extends(resolver: EntityResolver, name: str, team_id: int) -> bool:
+    """El nombre del proveedor es el nuestro y algo más detrás."""
+    return any(len(n) >= MIN_PREFIX and resolver.norm(name).startswith(n) for n in _names(resolver, team_id))
+
+
 def _score(resolver: EntityResolver, name: str, team_id: int) -> float:
-    names = resolver._names_by_id("team", "?", (team_id,)).get(team_id, set())
-    return max((fuzz.WRatio(resolver.norm(name), n) for n in names), default=0.0)
+    return max((fuzz.WRatio(resolver.norm(name), n) for n in _names(resolver, team_id)), default=0.0)

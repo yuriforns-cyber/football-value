@@ -17,3 +17,4 @@ Cada ADR recoge la decisión, la alternativa descartada, el motivo y la evidenci
 | [0011](0011-scanner-winamax.md) | Escáner con cuotas de Winamax por OddsPapi y Pinnacle simultánea; nunca apuesta | Aceptada; comprobada con cuotas reales (2026-12-25) |
 | [0012](0012-tennis.md) | Tenis: Elo por superficie, que solo entra en el precio si mejora al mercado | Aceptada (2026-12-25); sin medir con datos reales |
 | [0013](0013-validation.md) | Validación: rentabilidad por casa sin fuga temporal, niveles de evidencia, histórico y real por separado | Aceptada (2026-12-25) |
+| [0014](0014-extra-markets.md) | Mercados derivados del marcador y 16 ligas en el escáner: doble cálculo, examen histórico previo, solo en papel | Aceptada (2026-12-25); rentabilidad sin demostrar |

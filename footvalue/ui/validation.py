@@ -7,11 +7,12 @@ import pandas as pd
 import streamlit as st
 
 from footvalue.ingest.clock import parse_iso, utc_now
+from footvalue.models import derived
 from footvalue.validation import history, live, report
 from footvalue.validation.report import LEVEL_LABEL, METHOD_LABEL, house_label
 
 MARKETS = {"match_odds_1x2": "1X2", "total_goals": "Goles 2,5", "total_cards": "Tarjetas",
-           "total_corners": "Córners"}
+           "total_corners": "Córners"} | {m: s.label for m, s in derived.MARKETS.items()}
 SPORTS = {"football": "Fútbol", "tennis": "Tenis"}
 ICON = {"rentable": "🟢", "prometedor": "🔵", "sin_demostrar": "🟡", "insuficiente": "⚪",
         "sin_datos": "⚪", "pierde": "🔴"}

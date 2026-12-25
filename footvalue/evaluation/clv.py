@@ -48,7 +48,10 @@ def clv_for(conn: sqlite3.Connection, config: AppConfig, dec: pd.DataFrame) -> p
     rows = []
     for d in dec.itertuples(index=False):
         lk = -1 if pd.isna(d.line) else d.line
-        sels = SELS[d.market]
+        sels = SELS.get(d.market)
+        if sels is None:  # mercado derivado: no se guarda su cierre
+            rows.append((d.decision_id, np.nan, np.nan, np.nan, None))
+            continue
         clv_sharp, source = np.nan, None
         for book in priority:
             g = groups.get((d.match_id, d.market, lk, book))
