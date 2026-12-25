@@ -17,7 +17,7 @@ import json
 import logging
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
@@ -51,6 +51,25 @@ LEFT JOIN matches m ON m.competition_id = p.competition_id AND m.home_team_id = 
 ORDER BY p.detected_at DESC, p.paper_id DESC, days_off
 """
 
+# El mismo partido, jugado más tarde en la misma temporada: se aplazó.
+_REPLAY_SQL = """
+SELECT MIN(m.match_date) FROM matches m JOIN match_stats s USING (match_id)
+WHERE m.competition_id = ? AND m.home_team_id = ? AND m.away_team_id = ? AND m.season = ?
+  AND julianday(m.match_date) - julianday(?) > ? AND s.home_goals_ft IS NOT NULL
+"""
+
+# ¿Hay ya resultados de esa liga posteriores al partido? Si no, falta descargar, no el partido.
+_LATER_SQL = """
+SELECT 1 FROM matches m JOIN match_stats s USING (match_id)
+WHERE m.competition_id = ? AND m.match_date > ? AND s.home_goals_ft IS NOT NULL LIMIT 1
+"""
+
+# Tipos de nula. La fuente de resultados no dice por qué falta un partido: «cancelada» solo
+# se pone a mano; «aplazada» también sola, cuando el partido aparece jugado en otra fecha.
+VOID_KINDS = {"void": "other", "postponed": "postponed", "cancelled": "cancelled"}
+STATUS = {"win": "ganada", "loss": "perdida", "postponed": "aplazada", "cancelled": "cancelada",
+          "other": "nula"}
+
 _STATS_SQL = """
 SELECT home_goals_ft AS hg, away_goals_ft AS ag, home_yellow AS hy, away_yellow AS ay,
        home_red AS hr, away_red AS ar, home_corners AS hc, away_corners AS ac
@@ -82,6 +101,16 @@ class RecordReport:
 
 def value_signals(candidates: list[CandidateView]) -> list[CandidateView]:
     return [c for c in candidates if not c.assessment.filters]
+
+
+def features(cv: CandidateView) -> str:
+    """Lo que se sabía al detectar: peso del modelo, muestra y qué movió su probabilidad."""
+    return json.dumps({"peso_modelo": cv.w, "p_modelo_sin_recalibrar": cv.p_raw,
+                       "partidos_del_equipo_con_menos_datos": cv.sample_size,
+                       "distancia_modelo_mercado": cv.sharp_deviation,
+                       "avisos": cv.semaphore_reasons,
+                       "estadisticas": [[name, value] for name, value in cv.contributions]},
+                      ensure_ascii=False)
 
 
 def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueModels,
@@ -126,7 +155,8 @@ def record_signals(conn: sqlite3.Connection, config: AppConfig, models: LeagueMo
                 "semaphore": cv.semaphore, "stake_suggested": cv.stake, "held_back": reason,
                 "detected_at": iso(now), "model_version": config.model.version,
                 "config_version": config_version(config), "dataset_hash": models.dataset_hash,
-                "run_id": run_id}
+                "run_id": run_id, "sport": "football", "fair_odds": 1 / cv.p_final,
+                "sample_size": cv.sample_size, "features_json": features(cv)}
             cur = conn.execute(f"INSERT INTO paper_bets ({', '.join(row)}) VALUES "
                                f"({', '.join('?' * len(row))}) ON CONFLICT DO NOTHING",
                                tuple(row.values()))
@@ -159,11 +189,27 @@ def paper_frame(conn: sqlite3.Connection, config: AppConfig) -> pd.DataFrame:
 
 
 def _close(conn: sqlite3.Connection, paper_id: int, outcome: str, source: str, note: str | None,
-           now: datetime) -> int:
+           now: datetime, void_kind: str | None = None) -> int:
     return conn.execute(
-        "UPDATE paper_bets SET outcome = ?, settled_at = ?, settlement_source = ?, note = ? "
-        "WHERE paper_id = ? AND outcome IS NULL",
-        (outcome, iso(now), source, note, paper_id)).rowcount
+        "UPDATE paper_bets SET outcome = ?, settled_at = ?, settlement_source = ?, note = ?, "
+        "void_kind = ? WHERE paper_id = ? AND outcome IS NULL",
+        (outcome, iso(now), source, note, void_kind, paper_id)).rowcount
+
+
+def status(bet, today: date, config: AppConfig) -> str:
+    """Estado en palabras: ganada, perdida, nula, aplazada, cancelada, pendiente o sin resultado."""
+    if bet["outcome"] == "void":
+        return STATUS[bet["void_kind"] or "other"]
+    if isinstance(bet["outcome"], str):
+        return STATUS[bet["outcome"]]
+    due = date.fromisoformat(bet["match_date"]) + timedelta(days=config.validation.overdue_days)
+    return "sin resultado" if today > due else "pendiente"
+
+
+def _season(day: str) -> str:
+    year, month = int(day[:4]), int(day[5:7])
+    start = year if month >= 7 else year - 1
+    return f"{start}-{start + 1}"
 
 
 def settle_paper(conn: sqlite3.Connection, config: AppConfig, now: datetime) -> SettleReport:
@@ -172,7 +218,19 @@ def settle_paper(conn: sqlite3.Connection, config: AppConfig, now: datetime) -> 
     df = _bets(conn, config)
     for bet in df[df["outcome"].isna()].itertuples(index=False):
         if pd.isna(bet.match_id):
+            played = conn.execute(_REPLAY_SQL, (
+                bet.competition_id, bet.home_team_id, bet.away_team_id, _season(bet.match_date),
+                bet.match_date, config.entity_matching.fixture_date_tolerance_days)).fetchone()[0]
+            if played:
+                # SUPUESTO: la casa anula lo apostado para la fecha original. Comprueba sus reglas.
+                rep.postponed += _close(conn, bet.paper_id, "void", "auto",
+                                        f"aplazado: se jugó el {played}", now, "postponed")
+                continue
             rep.pending_no_data += 1
+            due = date.fromisoformat(bet.match_date) + timedelta(days=config.validation.overdue_days)
+            if now.date() > due and conn.execute(_LATER_SQL, (bet.competition_id,
+                                                              bet.match_date)).fetchone():
+                rep.overdue += 1
             continue
         stats = conn.execute(_STATS_SQL, (int(bet.match_id),)).fetchone()
         row = pd.Series({k: float("nan") if v is None else v for k, v in dict(stats).items()}
@@ -185,20 +243,26 @@ def settle_paper(conn: sqlite3.Connection, config: AppConfig, now: datetime) -> 
             rep.manual_needed += 1
         else:
             rep.pending_no_data += 1
-    log.info("Papel: %d liquidadas, %d sin resultado aún, %d para revisión manual",
-             rep.settled, rep.pending_no_data, rep.manual_needed)
+    log.info("Papel: %d liquidadas, %d aplazadas, %d sin resultado aún (%d ya deberían tenerlo), "
+             "%d para revisión manual", rep.settled, rep.postponed, rep.pending_no_data, rep.overdue,
+             rep.manual_needed)
     return rep
 
 
 def settle_manual(conn: sqlite3.Connection, paper_id: int, outcome: str, now: datetime,
                   note: str | None = None) -> None:
-    """Liquidación a mano. 'void' anula la señal y exige un motivo."""
-    if outcome not in ("win", "loss", "void"):
-        raise ValueError("resultado: win, loss o void")
+    """Liquidación a mano. 'void' anula la señal y exige un motivo; 'postponed' (aplazada) y
+    'cancelled' (cancelada) también la anulan, y el motivo es opcional."""
+    if outcome not in ("win", "loss", *VOID_KINDS):
+        raise ValueError("resultado: win, loss, void, postponed o cancelled")
     note = (note or "").strip() or None
     if outcome == "void" and note is None:
         raise ValueError("para anular una señal hace falta un motivo")
-    if not _close(conn, paper_id, outcome, "manual", note, now):
+    kind = VOID_KINDS.get(outcome)
+    if kind:
+        note = note or STATUS[kind]
+        outcome = "void"
+    if not _close(conn, paper_id, outcome, "manual", note, now, kind):
         raise ValueError(f"la señal {paper_id} no existe o ya está liquidada")
 
 

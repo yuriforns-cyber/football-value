@@ -16,3 +16,4 @@ Cada ADR recoge la decisión, la alternativa descartada, el motivo y la evidenci
 | [0010](0010-inplay-price.md) | Directo: cálculo informativo desde las cuotas previas, medido solo al descanso, sin señales | Aceptada (2026-12-25) |
 | [0011](0011-scanner-winamax.md) | Escáner con cuotas de Winamax por OddsPapi y Pinnacle simultánea; nunca apuesta | Aceptada; comprobada con cuotas reales (2026-12-25) |
 | [0012](0012-tennis.md) | Tenis: Elo por superficie, que solo entra en el precio si mejora al mercado | Aceptada (2026-12-25); sin medir con datos reales |
+| [0013](0013-validation.md) | Validación: rentabilidad por casa sin fuga temporal, niveles de evidencia, histórico y real por separado | Aceptada (2026-12-25) |

@@ -487,6 +487,22 @@ class TennisConfig(StrictModel):
     ev_threshold: float = Field(ge=0, le=0.5)
 
 
+class HouseColumns(OddsColumnsConfig):
+    """Casa con cuotas históricas en football-data (solo para validar)."""
+
+    name: str
+
+
+class ValidationConfig(StrictModel):
+    test_from: str = Field(pattern=r"^\d{4}-\d{4}$")  # primera temporada de la prueba oficial
+    min_signals: int = Field(ge=30)       # por debajo: evidencia insuficiente
+    target_edge: float = Field(gt=0, lt=1)  # ventaja para calcular cuántas apuestas harían falta
+    overdue_days: int = Field(ge=1)       # sin resultado pasados estos días: avisar
+    max_bias: float = Field(gt=0, lt=1)   # desvío medio de probabilidad tolerado
+    max_slope_error: float = Field(gt=0, lt=1)
+    houses: dict[str, HouseColumns] = Field(min_length=1)
+
+
 class AppConfig(StrictModel):
     project: ProjectConfig
     paths: PathsConfig
@@ -518,6 +534,7 @@ class AppConfig(StrictModel):
     alerts: AlertsConfig
     access: AccessConfig
     tennis: TennisConfig
+    validation: ValidationConfig
 
     @model_validator(mode="after")
     def _cross_checks(self) -> AppConfig:
@@ -531,6 +548,10 @@ class AppConfig(StrictModel):
             raise ValueError("la casa sharp debe figurar en sources.football_data.odds_columns")
         if self.backtest.min_train_seasons >= len(self.seasons.as_list()):
             raise ValueError("backtest.min_train_seasons deja sin temporadas de validación")
+        if self.validation.test_from not in self.seasons.as_list():
+            raise ValueError("validation.test_from debe ser una temporada de seasons")
+        if set(self.validation.houses) & set(self.sources.football_data.odds_columns):
+            raise ValueError("validation.houses no puede repetir una casa de odds_columns")
         if self.scanner.bookmaker not in {b.id for b in self.bookmakers.operating}:
             raise ValueError("scanner.bookmaker debe ser una casa de bookmakers.operating")
         if self.scanner.bookmaker not in self.sources.oddspapi.bookmakers:

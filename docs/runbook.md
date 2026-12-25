@@ -39,6 +39,8 @@ y añade (ajusta la ruta):
 | `nombres dudosos, no se valora` | El proveedor llama a un equipo de otra forma | `make review`: confirma el equipo y la próxima pasada ya lo valora. |
 | `el torneo … es «…», y se esperaba «…»` | El número de la liga no es el correcto | `make scan-setup` enseña los del país; corrígelo en `sources.oddspapi.tournaments`. |
 | `formato inesperado` en el escáner | El proveedor no responde como dice su documentación | No se valora nada. La respuesta de cuotas queda en `data/providers/oddspapi/raw`. |
+| `No se puede validar: no hay ningún backtest completo` | Falta el backtest de todas las ligas | `make backtest` y después `make validate`. |
+| Señales «sin resultado» en Validación | Partido aplazado o cancelado, o la fuente va con retraso | `make daily`. Si sigue igual, márcala en «Señales en papel». |
 | Has olvidado la contraseña de la app | — | Borra `data/access.json` y crea otra. No se pierde ningún dato. |
 | Stop o kill switch activo | Regla de riesgo | `make risk-status`. El kill switch solo se quita con `make unkill REASON="..."`. |
 

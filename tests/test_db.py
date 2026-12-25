@@ -14,7 +14,7 @@ EXPECTED_TABLES = {
     "odds_snapshots", "model_outputs", "decisions", "results", "ingest_jobs", "schema_migrations",
     "raw_files", "api_usage", "match_external_ids",
     "risk_events", "bookmaker_accounts", "config_snapshots", "runs", "paper_bets",
-    "scan_runs", "scan_evaluations", "alerts",
+    "scan_runs", "scan_evaluations", "alerts", "house_odds", "house_odds_files",
 }
 EXPECTED_VIEWS = {"v_player_stats_90", "v_match_xg", "v_review_queue"}
 RAW_TABLES = {

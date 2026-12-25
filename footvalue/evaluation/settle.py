@@ -48,6 +48,8 @@ class SettleReport:
     settled: int = 0
     pending_no_data: int = 0
     manual_needed: int = 0
+    postponed: int = 0        # solo papel: jugados en otra fecha (nulas)
+    overdue: int = 0          # solo papel: ya deberían tener resultado y no lo tienen
 
 
 def outcome_for(row: pd.Series, config: AppConfig) -> tuple[str | None, str]:

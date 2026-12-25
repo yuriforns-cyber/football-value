@@ -17,11 +17,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Página «Tenis» y `make tennis`, con los ficheros que descargues (ADR 0012). Sin medir aún con datos reales.
 - Acceso con usuario y contraseña, opcional (página «Acceso»).
 - Migración `0007_scan`: tablas `scan_runs`, `scan_evaluations` y `alerts`.
+- Página «Validación» y `make validate` (ADR 0013): rentabilidad histórica por método, casa, mercado, liga y temporada, con márgenes por partido, CLV, caída máxima, bankroll simulado, ranking, alertas de calibración y nivel de evidencia. Las señales reales van aparte. Resultado: ninguna combinación demostrada como rentable; apostar solo con el modelo pierde.
+- Cuotas históricas de siete casas (`house_odds`), leídas de los ficheros ya descargados.
+- Las señales guardan deporte, cuota justa, muestra y estadísticas usadas, y se pueden cerrar como aplazadas (también solas) o canceladas.
+- `make scan-loop` descarga resultados cuando hay señales pendientes de partidos ya jugados, y las liquida.
+- Migración `0008_validation`.
 
 ### Cambiado
 - `model.version` pasa a 0.2.0. El modelo de conteo y su fichero dorado no cambian.
 
 ### Corregido
+- «Concluyente» exige ahora, además de 500 apuestas, que el margen no incluya el cero.
+- La base impide cambiar cualquier dato de una señal ya detectada; antes solo protegía parte.
 - 13 pruebas dependían de `data/models`, que es local, y fallaban en un clon nuevo. Ahora usan una calibración fija en `tests/fixtures/models`.
 
 ## [0.6.0] — 2026-12-18 — Fase 5: evaluación (CERRADA)

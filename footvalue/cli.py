@@ -529,6 +529,50 @@ def _scan_once(config, conn, run_id: str):
                            models_for=factory.models_loader(conn, config), run_id=run_id)
 
 
+def _refresh_results(config, conn) -> None:
+    """Descarga resultados solo si hay señales pendientes de partidos ya jugados, y las liquida.
+
+    La propia descarga se limita a una vez cada `refresh_after_hours`.
+    """
+    from footvalue.evaluation.paper import settle_paper
+    from footvalue.ingest.clock import utc_now
+
+    now = utc_now()
+    leagues = [r[0] for r in conn.execute(
+        "SELECT DISTINCT c.code FROM paper_bets p JOIN competitions c USING (competition_id) "
+        "WHERE p.outcome IS NULL AND p.match_date < ?", (now.date().isoformat(),))]
+    if not leagues:
+        return
+    start = now.year if now.month >= 7 else now.year - 1
+    _pipeline(config, conn).run(["football_data"], leagues, [f"{start}-{start + 1}"])
+    settle_paper(conn, config, now)
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    from footvalue.ingest.clock import utc_now
+    from footvalue.validation import history, report
+
+    config, conn = _open(args)
+    try:
+        result = report.run(conn, config, args.run_id, utc_now())
+    except history.NoBacktest as exc:
+        print(f"No se puede validar: {exc}.", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    seasons = result["periodos"]["prueba"]
+    print(f"Prueba histórica {seasons[0]} a {seasons[-1]} (simulada, 1 unidad por apuesta)")
+    print(f"{'Método':<27}{'Cuota':<26}{'Mercado':<17}{'Apuestas':>9}{'Rentab.':>9}"
+          f"{'Margen':>19}{'CLV':>8}  Evidencia")
+    for r in result["resumen"]:
+        margin = "" if r["yield_lo"] != r["yield_lo"] else f"{r['yield_lo']:+.1%} a {r['yield_hi']:+.1%}"
+        print(f"{report.METHOD_LABEL[r['method']]:<27}{report.house_label(r['house'], config):<26}"
+              f"{r['market']:<17}{r['apuestas']:>9}{r['yield']:>+9.1%}{margin:>19}{r['clv']:>+8.1%}  "
+              f"{report.LEVEL_LABEL[r['evidencia']]}")
+    print("Una simulación no demuestra que se gane dinero. Detalle en la página «Validación».")
+    return 0
+
+
 def _cmd_scan(args: argparse.Namespace) -> int:
     import time
 
@@ -547,6 +591,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
                 print(f"No se escanea: {exc}.", file=sys.stderr)
                 return 1
             print(f"Escáner {rep.status}: {rep.message()}")
+            _refresh_results(config, conn)
             if not args.loop:
                 return 1 if rep.status == "error" else 0
             if rep.permanent:
@@ -698,6 +743,8 @@ def build_parser() -> argparse.ArgumentParser:
     sc.set_defaults(func=_cmd_scan)
     sub.add_parser("scan-setup", help="comprueba tu clave de OddsPapi, ligas y mercados"
                    ).set_defaults(func=_cmd_scan_setup)
+    sub.add_parser("validate", help="mide la rentabilidad histórica por casa, mercado y liga"
+                   ).set_defaults(func=_cmd_validate)
     sub.add_parser("inplay-backtest", help="ajusta y mide el cálculo en directo (al descanso)"
                    ).set_defaults(func=_cmd_inplay_backtest)
     sub.add_parser("tennis", help="lee tus ficheros de tenis, ajusta el modelo y lo mide"

@@ -79,13 +79,28 @@ def calibrated_threshold(ev_pre: np.ndarray, ev_close: np.ndarray, shrink_fn,
     return None
 
 
+def fit_market(ev_pre: np.ndarray, ev_close: np.ndarray, odds: np.ndarray, config: AppConfig) -> dict:
+    """Encogimiento de un mercado, global y por tramo de cuota, y su umbral calibrado."""
+    edges = config.backtest.odds_buckets
+    a, b, se, n = fit_shrinkage(ev_pre, ev_close, config.value.calibration_max_ev)
+    buckets = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        sel = (odds > lo) & (odds <= hi)
+        ba, bb, bse, bn = fit_shrinkage(ev_pre[sel], ev_close[sel], config.value.calibration_max_ev)
+        if bn >= config.value.calibration_min_n:
+            buckets.append(asdict(BucketFit(lo, hi, bn, ba, bb, bse)))
+    thr = calibrated_threshold(ev_pre, ev_close, Shrinkage(a, b, "mercado").apply,
+                               [0.0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.05])
+    return {"intercept": a, "slope": b, "slope_se": se, "n": n, "buckets": buckets,
+            "calibrated_threshold": thr}
+
+
 def build_calibration(conn: sqlite3.Connection, config: AppConfig) -> dict:
     df = load_dataset(conn)
     mx = pd.read_sql_query(
         "SELECT match_id, market, selection, odds FROM odds_snapshots WHERE bookmaker = 'market_max' "
         "AND snapshot_kind = 'pre_closing' AND (market = 'match_odds_1x2' OR "
         "(market = 'total_goals' AND line = 2.5))", conn)
-    edges = config.backtest.odds_buckets
     out = {"created_at": iso(utc_now()), "method": "MCO EV_cierre ~ EV_pre (cuota máx. del mercado; "
            "Pinnacle pre-cierre y cierre sin margen)", "markets": {}}
     for market, sels in CALIBRATED_MARKETS.items():
@@ -101,20 +116,10 @@ def build_calibration(conn: sqlite3.Connection, config: AppConfig) -> dict:
         d = pd.concat(rows)
         ev_pre = (d["p_pre"] * d["o"] - 1).to_numpy()
         ev_close = (d["p_close"] * d["o"] - 1).to_numpy()
-        a, b, se, n = fit_shrinkage(ev_pre, ev_close, config.value.calibration_max_ev)
-        buckets = []
-        for lo, hi in zip(edges[:-1], edges[1:]):
-            sel = (d["o"].to_numpy() > lo) & (d["o"].to_numpy() <= hi)
-            ba, bb, bse, bn = fit_shrinkage(ev_pre[sel], ev_close[sel], config.value.calibration_max_ev)
-            if bn >= config.value.calibration_min_n:
-                buckets.append(asdict(BucketFit(lo, hi, bn, ba, bb, bse)))
-        market_shr = Shrinkage(a, b, "mercado")
-        thr = calibrated_threshold(ev_pre, ev_close, market_shr.apply,
-                                   [0.0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.05])
-        out["markets"][market] = {"intercept": a, "slope": b, "slope_se": se, "n": n,
-                                  "buckets": buckets, "calibrated_threshold": thr}
+        fit = fit_market(ev_pre, ev_close, d["o"].to_numpy(), config)
+        out["markets"][market] = fit
         log.info("Calibración %s: EV_cierre = %.4f + %.3f·EV_pre (n=%d), umbral calibrado %s",
-                 market, a, b, n, thr)
+                 market, fit["intercept"], fit["slope"], fit["n"], fit["calibrated_threshold"])
     return out
 
 

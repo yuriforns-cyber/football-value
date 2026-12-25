@@ -137,16 +137,19 @@ def summarize(df: pd.DataFrame, label: str, stake_col: str, config: AppConfig) -
                          ev.confidence_level) if len(clv) else (np.nan, np.nan)
     order = settled.sort_values("settled_at", kind="mergesort")
     dd_eur, dd_pct = max_drawdown(order["pnl"].to_numpy(), config.bankroll.initial)
+    yield_ci = _boot_ratio(pnl_arr, turnover.to_numpy(), ev.bootstrap_samples, config.model.seed,
+                           ev.confidence_level)
+    # Tener muchas apuestas no basta: si el intervalo incluye el 0, aún puede ser suerte.
+    conclusive = len(turnover) >= ev.min_bets_per_market and (yield_ci[0] > 0 or yield_ci[1] < 0)
     return Summary(
         label=label, n_bets=len(df), n_settled=len(settled), staked=staked, pnl=pnl,
         yield_=pnl / staked if staked else np.nan,
-        yield_ci=_boot_ratio(pnl_arr, turnover.to_numpy(), ev.bootstrap_samples, config.model.seed,
-                             ev.confidence_level),
+        yield_ci=yield_ci,
         roi=pnl / config.bankroll.initial, hit_rate=wins / decided if decided else np.nan,
         hit_ci=wilson(wins, decided, z), clv_sharp=float(clv.mean()) if len(clv) else np.nan,
         clv_sharp_ci=clv_ci, n_clv=len(clv),
         clv_close=float(df["clv_close"].dropna().mean()) if df["clv_close"].notna().any() else np.nan,
-        drawdown_eur=dd_eur, drawdown_pct=dd_pct, conclusive=len(settled) >= ev.min_bets_per_market)
+        drawdown_eur=dd_eur, drawdown_pct=dd_pct, conclusive=conclusive)
 
 
 def performance(conn: sqlite3.Connection, config: AppConfig) -> dict[str, pd.DataFrame]:

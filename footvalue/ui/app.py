@@ -28,6 +28,7 @@ from footvalue.ops.runs import register_run
 from footvalue.schemas.enums import MarketId
 from footvalue.settings import config_version, get_secret, load_config
 from footvalue.ui import extra, radar
+from footvalue.ui import validation as validation_page
 from footvalue.ui import service as svc
 from footvalue.valuation.calibration import load_calibration
 from footvalue.valuation.ledger import ledger_state
@@ -510,8 +511,8 @@ def page_paper(config):
                    "topes ni la página Evaluación.")
         if st.button("Liquidar señales con los resultados descargados"):
             rep = paper.settle_paper(conn, config, utc_now())
-            st.info(f"{rep.settled} liquidadas · {rep.pending_no_data} sin resultado aún · "
-                    f"{rep.manual_needed} para liquidar a mano")
+            st.info(f"{rep.settled} liquidadas · {rep.postponed} aplazadas · {rep.pending_no_data} sin "
+                    f"resultado aún · {rep.manual_needed} para liquidar a mano")
         notice = st.session_state.pop("paper_notice", None)
         if notice:
             st.success(notice)
@@ -542,8 +543,7 @@ def page_paper(config):
             "cuota": df["odds"], "cuota justa": (1 / df["p_final"]).round(3),
             "EV": df["ev"].map(_pct), "EV encogido": df["ev_shrunk"].map(_pct),
             "semáforo": df["semaphore"].map(lambda x: f"{SEMAPHORE[x]} {x}"),
-            "resultado": df["outcome"].map({"win": "ganada", "loss": "perdida", "void": "anulada"})
-                                      .fillna("pendiente"),
+            "resultado": [paper.status(r, utc_now().date(), config) for _, r in df.iterrows()],
             "CLV sharp": df["clv_sharp"].map(_pct), "frenada por riesgo": df["held_back"].fillna(""),
             "nota": df["note"].fillna(""), "guardada (UTC)": df["detected_at"].str[:16]})
         st.dataframe(view, hide_index=True, width="stretch")
@@ -553,15 +553,17 @@ def page_paper(config):
         if pending.empty:
             return
         st.subheader("Anular o liquidar a mano")
-        st.caption("Anula una señal si tecleaste mal la cuota o el partido se aplazó. No se borra: queda "
-                   "como anulada con tu motivo, y al recalcular la ficha se guarda la correcta.")
+        st.caption("Anula una señal si tecleaste mal la cuota, o marca si el partido se aplazó o canceló "
+                   "(las tres quedan como nulas y no cuentan). No se borra: queda con tu motivo, y al recalcular la ficha se guarda la correcta.")
         names = {r.paper_id: f"{r.paper_id} · {r.home} – {r.away} · {MARKET_LABEL[r.market]} "
                              f"{SEL_LABEL[r.selection]} @ {r.odds:.2f}"
                  for r in pending.itertuples(index=False)}
         c1, c2, c3 = st.columns([3, 1, 2])
         chosen = c1.selectbox("Señal pendiente", list(names), format_func=names.get)
-        outcome = c2.selectbox("Resultado", ["void", "win", "loss"],
-                               format_func={"void": "Anular", "win": "Ganada", "loss": "Perdida"}.get)
+        outcome = c2.selectbox("Resultado", ["void", "postponed", "cancelled", "win", "loss"],
+                               format_func={"void": "Anular (error mío)", "postponed": "Aplazada",
+                                            "cancelled": "Cancelada", "win": "Ganada",
+                                            "loss": "Perdida"}.get)
         note = c3.text_input("Motivo (obligatorio para anular)")
         if st.button("Guardar resultado"):
             try:
@@ -671,7 +673,7 @@ def main():
         return
     st.sidebar.title("footvalue")
     page = st.sidebar.radio("Página", ["Ficha de partido", "Radar", "Señales en papel", "Historial",
-                                       "Evaluación", "Riesgo", *EXTRA_PAGES])
+                                       "Evaluación", "Validación", "Riesgo", *EXTRA_PAGES])
     st.sidebar.caption(f"Modelo {config.model.version} · config {config_version(config)[:8]} · "
                        f"run {run_id}")
     _alert_badge()
@@ -685,6 +687,12 @@ def main():
         page_history(config)
     elif page == "Evaluación":
         page_evaluation(config, run_id)
+    elif page == "Validación":
+        conn = _conn()
+        try:
+            validation_page.page(config, conn)
+        finally:
+            conn.close()
     elif page == "Riesgo":
         page_risk(config, run_id)
     elif page == "Acceso":

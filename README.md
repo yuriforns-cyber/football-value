@@ -6,6 +6,8 @@ Motor local de detección de valor en apuestas de fútbol. Dado un partido intro
 
 Además, opcionales: escáner de cuotas de Winamax con avisos ([ADR 0011](docs/adr/0011-scanner-winamax.md)), cálculo en directo ([ADR 0010](docs/adr/0010-inplay-price.md)), tenis ([ADR 0012](docs/adr/0012-tennis.md)) y acceso con usuario. Ninguno apuesta.
 
+Para saber si las señales funcionan: `make validate` y la página «Validación» ([ADR 0013](docs/adr/0013-validation.md)). Hoy ninguna combinación está demostrada como rentable.
+
 ## Requisitos
 
 - Python ≥ 3.11
@@ -52,6 +54,7 @@ footvalue/
   ui/                       # Fase 4: service.py (lógica) + app.py (Streamlit)
   evaluation/               # Fase 5: liquidación, CLV, métricas, drift, challenger
   scan/                     # escáner: cuotas de Winamax por OddsPapi, emparejar, valorar
+  validation/               # rentabilidad histórica por casa, evidencia y señales reales
   tennis/                   # tenis: lectura de ficheros y modelo de ganador
   alerts.py, access.py      # avisos (app y Telegram) y acceso con usuario
 data/raw/<fuente>/<fecha>/  # crudo inmutable + .meta.json (Fase 1)

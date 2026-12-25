@@ -403,3 +403,24 @@ tennis:
   warmup_years: 3
   min_player_matches: 20
   ev_threshold: 0.03
+
+# -----------------------------------------------------------------------------
+# Validación estadística (make validate, página «Validación», ADR 0013)
+# -----------------------------------------------------------------------------
+validation:
+  test_from: "2021-2022"            # antes se eligieron los hiperparámetros (ADR 0006)
+  min_signals: 100                  # menos señales liquidadas = evidencia insuficiente
+  target_edge: 0.03                 # «¿cuántas apuestas harían falta para confirmar un 3 %?»
+  overdue_days: 3
+  max_bias: 0.02                    # aviso de mala calibración: 2 puntos de desvío medio
+  max_slope_error: 0.10
+  # Cuotas por casa que ya traen los ficheros descargados (prefijos de football-data).
+  # Goles 2,5: la fuente solo los publica para Bet365.
+  houses:
+    bet365:       {name: Bet365,       h2h: B365, totals: B365}
+    bwin:         {name: Bwin,         h2h: BW,   totals: null}
+    william_hill: {name: William Hill, h2h: WH,   totals: null}
+    interwetten:  {name: Interwetten,  h2h: IW,   totals: null}
+    vc_bet:       {name: VC Bet,       h2h: VC,   totals: null}
+    ladbrokes:    {name: Ladbrokes,    h2h: LB,   totals: null}
+    1xbet:        {name: 1xBet,        h2h: 1XB,  totals: null}

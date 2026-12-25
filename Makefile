@@ -19,7 +19,8 @@ PIP    := $(PY) -m pip
 .PHONY: help setup check-python venv install env check-config init-db test clean \
         ingest ingest-reparse coverage review api-football-leagues health backup restore backtest \
         calibrate-value quote kill unkill account risk-status ui \
-        evaluate challenger book-closing daily scan scan-loop scan-setup inplay-backtest tennis
+        evaluate challenger book-closing daily scan scan-loop scan-setup inplay-backtest tennis \
+        validate
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -115,6 +116,9 @@ scan-loop: ## Escáner que se repite solo hasta que lo pares con Ctrl+C
 
 scan-setup: ## Comprueba tu clave de OddsPapi, las ligas y los mercados
 	$(PY) -m footvalue scan-setup
+
+validate: ## Mide la rentabilidad histórica por casa, mercado y liga (no descarga nada)
+	$(PY) -m footvalue validate
 
 inplay-backtest: ## Ajusta y mide el cálculo en directo (al descanso)
 	$(PY) -m footvalue inplay-backtest

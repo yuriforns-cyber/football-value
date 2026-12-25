@@ -157,6 +157,17 @@ En la página **Evaluación**:
 - **Ganancias y yield:** con pocas apuestas son pura suerte. La app avisa de que **no es concluyente hasta unas 500 apuestas por mercado** (meses).
 - Si el CLV medio de tus últimas 100 apuestas es ≤ 0, la app **se bloquea sola** (stop por CLV): es la señal de que algo no funciona.
 
+### Página «Validación»
+
+Responde a «¿esto gana dinero?» con dos pestañas que no se mezclan:
+
+- **Histórico (simulado):** qué habría pasado desde 2021 con cuotas reales de cada casa. No incluye Winamax, porque no existen sus cuotas antiguas. Para actualizarla: `make validate` (un minuto, no descarga nada), después de un `make backtest`.
+- **Señales reales:** lo que tu app ha detectado de verdad, con la cuota de ese momento.
+
+Mira primero el **nivel de evidencia**, no la rentabilidad. Un +20 % con 50 apuestas no significa nada. 🟢 Rentable exige al menos 500 apuestas y todo el margen por encima de cero; hoy no lo cumple ninguna combinación. 🔵 Prometedor quiere decir que coge mejor cuota que la de cierre, pero aún no está demostrado que gane.
+
+Si un partido se aplaza o se cancela, márcalo en **Señales en papel** (la app detecta sola los aplazados cuando ya se han jugado).
+
 ## 8. Protecciones automáticas (página Riesgo)
 
 | Regla | Qué hace |
